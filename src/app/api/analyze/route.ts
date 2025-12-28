@@ -32,7 +32,9 @@ export async function POST(request: NextRequest) {
 
     if (extension === 'docx') {
       // Parse DOCX and extract text
-      const result = await mammoth.extractRawText({ arrayBuffer });
+      // Convert ArrayBuffer to Buffer for mammoth
+      const buffer = Buffer.from(arrayBuffer);
+      const result = await mammoth.extractRawText({ buffer });
       textContent = result.value;
     } else {
       // For PDF, we'll rely on filename analysis for MVP
