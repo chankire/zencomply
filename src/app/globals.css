@@ -184,15 +184,21 @@
 }
 
 .glass-card {
-  @apply glass rounded-2xl shadow-lg;
+  @apply rounded-2xl shadow-lg;
   background: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
 .glass-card-hover {
-  @apply glass-card transition-all duration-300;
+  @apply rounded-2xl shadow-lg transition-all duration-300;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
 }
 
 .glass-card-hover:hover {
@@ -232,7 +238,8 @@
 }
 
 .status-compliant-glow {
-  @apply status-compliant shadow-glow-emerald;
+  @apply bg-emerald-50 text-emerald-700 border-emerald-200;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
 }
 
 .status-expiring {
@@ -240,7 +247,8 @@
 }
 
 .status-expiring-glow {
-  @apply status-expiring shadow-glow-amber;
+  @apply bg-amber-50 text-amber-700 border-amber-200;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.3);
 }
 
 .status-expired {
@@ -248,7 +256,8 @@
 }
 
 .status-expired-glow {
-  @apply status-expired shadow-glow-red;
+  @apply bg-red-50 text-red-700 border-red-200;
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
 }
 
 /* Dot Indicators with Pulse */

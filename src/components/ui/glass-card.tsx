@@ -4,10 +4,12 @@ import * as React from "react"
 import { motion } from "framer-motion"
 import { cn } from "@/lib/utils"
 
-interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
+interface GlassCardProps {
   children: React.ReactNode;
   hover?: boolean;
   gradient?: 'emerald' | 'blue' | 'purple' | 'amber' | 'red';
+  className?: string;
+  onClick?: () => void;
 }
 
 const gradients = {
@@ -23,7 +25,7 @@ export function GlassCard({
   className,
   hover = true,
   gradient,
-  ...props
+  onClick,
 }: GlassCardProps) {
   const cardClasses = cn(
     "glass-card",
@@ -39,7 +41,7 @@ export function GlassCard({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
         className={cardClasses}
-        {...props}
+        onClick={onClick}
       >
         {children}
       </motion.div>
@@ -47,7 +49,7 @@ export function GlassCard({
   }
 
   return (
-    <div className={cardClasses} {...props}>
+    <div className={cardClasses} onClick={onClick}>
       {children}
     </div>
   );
@@ -56,13 +58,9 @@ export function GlassCard({
 export function GlassCardHeader({
   className,
   children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: { className?: string; children: React.ReactNode }) {
   return (
-    <div
-      className={cn("px-6 pt-6 pb-4", className)}
-      {...props}
-    >
+    <div className={cn("px-6 pt-6 pb-4", className)}>
       {children}
     </div>
   );
@@ -71,13 +69,9 @@ export function GlassCardHeader({
 export function GlassCardTitle({
   className,
   children,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
+}: { className?: string; children: React.ReactNode }) {
   return (
-    <h3
-      className={cn("text-lg font-semibold text-gray-900", className)}
-      {...props}
-    >
+    <h3 className={cn("text-lg font-semibold text-gray-900", className)}>
       {children}
     </h3>
   );
@@ -86,13 +80,9 @@ export function GlassCardTitle({
 export function GlassCardDescription({
   className,
   children,
-  ...props
-}: React.HTMLAttributes<HTMLParagraphElement>) {
+}: { className?: string; children: React.ReactNode }) {
   return (
-    <p
-      className={cn("text-sm text-gray-600 mt-1", className)}
-      {...props}
-    >
+    <p className={cn("text-sm text-gray-600 mt-1", className)}>
       {children}
     </p>
   );
@@ -101,13 +91,9 @@ export function GlassCardDescription({
 export function GlassCardContent({
   className,
   children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: { className?: string; children: React.ReactNode }) {
   return (
-    <div
-      className={cn("px-6 pb-6", className)}
-      {...props}
-    >
+    <div className={cn("px-6 pb-6", className)}>
       {children}
     </div>
   );
@@ -116,13 +102,9 @@ export function GlassCardContent({
 export function GlassCardFooter({
   className,
   children,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: { className?: string; children: React.ReactNode }) {
   return (
-    <div
-      className={cn("px-6 py-4 border-t border-gray-200/50 bg-gray-50/30", className)}
-      {...props}
-    >
+    <div className={cn("px-6 py-4 border-t border-gray-200/50 bg-gray-50/30", className)}>
       {children}
     </div>
   );
