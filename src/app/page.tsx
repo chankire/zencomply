@@ -2,14 +2,16 @@
 
 import { useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
 import { Header } from '@/components/Header';
 import { DropZone } from '@/components/upload/DropZone';
 import { FileList } from '@/components/upload/FileList';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { UploadProgress, ExtractedDocument } from '@/types';
 import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
-import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database } from 'lucide-react';
+import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 
 export default function UploadPage() {
@@ -141,136 +143,208 @@ export default function UploadPage() {
   const hasData = hasDemoData() || completedFiles.length > 0;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
       <Header />
 
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Hero section */}
-        <div className="text-center mb-10">
-          <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
-            Upload Compliance Documents
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="text-center mb-16"
+        >
+          <motion.div
+            initial={{ scale: 0 }}
+            animate={{ scale: 1 }}
+            transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-100 text-emerald-700 text-sm font-medium mb-6"
+          >
+            <Zap className="w-4 h-4" />
+            Save 97% of Audit Time
+          </motion.div>
+
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-6 tracking-tight">
+            Upload Compliance
+            <br />
+            <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
+              Documents
+            </span>
           </h1>
-          <p className="text-lg text-slate-600 max-w-2xl mx-auto">
+
+          <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
             Drop your carer HR files and let AI extract compliance data instantly.
             <br />
-            <span className="text-emerald-600 font-medium">45 minutes → 5 minutes per file.</span>
+            <span className="text-emerald-600 font-semibold">Transform 45 minutes into 5 minutes per file.</span>
           </p>
-        </div>
+        </motion.div>
 
-        <div className="max-w-3xl mx-auto">
+        <div className="max-w-4xl mx-auto">
           {/* Upload zone */}
-          <Card className="mb-6">
-            <CardContent className="pt-6">
-              <DropZone
-                onFilesSelected={handleFilesSelected}
-                disabled={isProcessing}
-              />
-            </CardContent>
-          </Card>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <GlassCard className="mb-8">
+              <GlassCardContent className="pt-8 pb-8">
+                <DropZone
+                  onFilesSelected={handleFilesSelected}
+                  disabled={isProcessing}
+                />
+              </GlassCardContent>
+            </GlassCard>
+          </motion.div>
 
           {/* File list */}
           {files.length > 0 && (
-            <Card className="mb-6">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-lg">Processing Documents</CardTitle>
-                  <span className="text-sm text-slate-500">
-                    {completedFiles.length} of {files.length} complete
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <FileList files={files} onRemove={handleRemoveFile} />
-
-                {completedFiles.length > 0 && !isProcessing && (
-                  <div className="mt-4 pt-4 border-t flex justify-end">
-                    <Button onClick={handleViewDashboard} className="gap-2">
-                      View Dashboard
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+            >
+              <GlassCard className="mb-8">
+                <GlassCardHeader>
+                  <div className="flex items-center justify-between">
+                    <GlassCardTitle>Processing Documents</GlassCardTitle>
+                    <span className="text-sm text-gray-500 font-medium">
+                      {completedFiles.length} of {files.length} complete
+                    </span>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </GlassCardHeader>
+                <GlassCardContent>
+                  <FileList files={files} onRemove={handleRemoveFile} />
+
+                  {completedFiles.length > 0 && !isProcessing && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      className="mt-6 pt-6 border-t border-gray-200/50 flex justify-end"
+                    >
+                      <Button onClick={handleViewDashboard} size="lg" className="gap-2">
+                        View Dashboard
+                        <ArrowRight className="w-4 h-4" />
+                      </Button>
+                    </motion.div>
+                  )}
+                </GlassCardContent>
+              </GlassCard>
+            </motion.div>
           )}
 
           {/* Demo data section */}
-          <Card className="border-dashed border-2 border-slate-300 bg-slate-50/50">
-            <CardHeader>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <Database className="w-5 h-5 text-slate-500" />
-                Demo Mode
-              </CardTitle>
-              <CardDescription>
-                Load sample data to see AuditReady in action
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  variant="outline"
-                  onClick={handleLoadDemoData}
-                  disabled={isLoadingDemo}
-                  className="gap-2"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {isLoadingDemo ? 'Loading...' : 'Load Demo Data (8 Documents)'}
-                </Button>
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+          >
+            <GlassCard className="border-2 border-dashed border-emerald-300/50 bg-gradient-to-br from-emerald-50/50 to-white/50">
+              <GlassCardHeader>
+                <GlassCardTitle className="flex items-center gap-2">
+                  <Database className="w-5 h-5 text-emerald-600" />
+                  Demo Mode
+                </GlassCardTitle>
+                <GlassCardDescription>
+                  Load sample data to see AuditReady in action with 8 pre-analyzed documents
+                </GlassCardDescription>
+              </GlassCardHeader>
+              <GlassCardContent>
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    variant="outline"
+                    onClick={handleLoadDemoData}
+                    disabled={isLoadingDemo}
+                    size="lg"
+                    className="gap-2"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    {isLoadingDemo ? 'Loading...' : 'Load Demo Data'}
+                  </Button>
 
-                {hasData && (
-                  <>
-                    <Button
-                      variant="outline"
-                      onClick={handleViewDashboard}
-                      className="gap-2"
-                    >
-                      <ArrowRight className="w-4 h-4" />
-                      Go to Dashboard
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      onClick={handleClearData}
-                      className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Clear Data
-                    </Button>
-                  </>
-                )}
-              </div>
-            </CardContent>
-          </Card>
+                  {hasData && (
+                    <>
+                      <Button
+                        variant="outline"
+                        onClick={handleViewDashboard}
+                        size="lg"
+                        className="gap-2"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                        Go to Dashboard
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        onClick={handleClearData}
+                        size="lg"
+                        className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        Clear Data
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </GlassCardContent>
+            </GlassCard>
+          </motion.div>
 
           {/* Features */}
-          <div className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="text-center">
-              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
-                <Clock className="w-6 h-6 text-emerald-600" />
-              </div>
-              <h3 className="font-semibold text-slate-900 mb-1">97% Time Savings</h3>
-              <p className="text-sm text-slate-600">
-                From 45 minutes to 5 minutes per carer file
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
-                <FileSearch className="w-6 h-6 text-emerald-600" />
-              </div>
-              <h3 className="font-semibold text-slate-900 mb-1">AI-Powered Extraction</h3>
-              <p className="text-sm text-slate-600">
-                Automatically detects document types and dates
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mb-3">
-                <Shield className="w-6 h-6 text-emerald-600" />
-              </div>
-              <h3 className="font-semibold text-slate-900 mb-1">HIQA 2025-2026 Ready</h3>
-              <p className="text-sm text-slate-600">
-                Built for upcoming home support regulations
-              </p>
-            </div>
-          </div>
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 }}
+            className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6"
+          >
+            <GlassCard hover={true} gradient="emerald" className="text-center">
+              <GlassCardContent className="pt-8 pb-8">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.6, type: "spring" }}
+                  className="mx-auto w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center mb-4"
+                >
+                  <Clock className="w-7 h-7 text-emerald-600" />
+                </motion.div>
+                <h3 className="font-bold text-gray-900 mb-2 text-lg">97% Time Savings</h3>
+                <p className="text-sm text-gray-600 leading-relaxed">
+                  From 45 minutes to 5 minutes per carer file
+                </p>
+              </GlassCardContent>
+            </GlassCard>
+
+            <GlassCard hover={true} gradient="blue" className="text-center">
+              <GlassCardContent className="pt-8 pb-8">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.7, type: "spring" }}
+                  className="mx-auto w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center mb-4"
+                >
+                  <FileSearch className="w-7 h-7 text-blue-600" />
+                </motion.div>
+                <h3 className="font-bold text-gray-900 mb-2 text-lg">AI-Powered Extraction</h3>
+                <p className="text-sm text-gray-600 leading-relaxed">
+                  Automatically detects document types and dates
+                </p>
+              </GlassCardContent>
+            </GlassCard>
+
+            <GlassCard hover={true} gradient="purple" className="text-center">
+              <GlassCardContent className="pt-8 pb-8">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ delay: 0.8, type: "spring" }}
+                  className="mx-auto w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mb-4"
+                >
+                  <Shield className="w-7 h-7 text-purple-600" />
+                </motion.div>
+                <h3 className="font-bold text-gray-900 mb-2 text-lg">HIQA 2025-2026 Ready</h3>
+                <p className="text-sm text-gray-600 leading-relaxed">
+                  Built for upcoming home support regulations
+                </p>
+              </GlassCardContent>
+            </GlassCard>
+          </motion.div>
         </div>
       </main>
     </div>
