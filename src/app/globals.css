@@ -96,6 +96,24 @@
   }
 }
 
+/* Max Width Utilities */
+@utility max-w-sm { max-width: 24rem; }      /* 384px */
+@utility max-w-md { max-width: 28rem; }      /* 448px */
+@utility max-w-lg { max-width: 32rem; }      /* 512px */
+@utility max-w-xl { max-width: 36rem; }      /* 576px */
+@utility max-w-2xl { max-width: 42rem; }     /* 672px */
+@utility max-w-3xl { max-width: 48rem; }     /* 768px */
+@utility max-w-4xl { max-width: 56rem; }     /* 896px */
+@utility max-w-5xl { max-width: 64rem; }     /* 1024px */
+@utility max-w-6xl { max-width: 72rem; }     /* 1152px */
+@utility max-w-7xl { max-width: 80rem; }     /* 1280px */
+@utility max-w-full { max-width: 100%; }
+@utility max-w-screen-sm { max-width: 640px; }
+@utility max-w-screen-md { max-width: 768px; }
+@utility max-w-screen-lg { max-width: 1024px; }
+@utility max-w-screen-xl { max-width: 1280px; }
+@utility max-w-screen-2xl { max-width: 1536px; }
+
 :root {
   /* Premium Color Palette */
   --background: 249 250 251;           /* slate-50 */
