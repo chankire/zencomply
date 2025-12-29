@@ -175,11 +175,19 @@ export function calculateCarerCompliance(documents: ExtractedDocument[]): {
   });
 
   // Determine overall status
+  // Priority: expired (actual expired docs) > missing (required docs not uploaded) > expiring_soon > compliant
   let overallStatus: ComplianceStatus = 'compliant';
 
-  if (expiredCount > 0 || requiredDocuments.some(r => !r.present)) {
+  const hasMissingRequired = requiredDocuments.some(r => !r.present);
+
+  if (expiredCount > 0) {
+    // Has documents that are past their expiry date
     overallStatus = 'expired';
+  } else if (hasMissingRequired) {
+    // Missing required documents (never uploaded) - distinct from expired
+    overallStatus = 'missing';
   } else if (expiringCount > 0) {
+    // Has documents expiring soon
     overallStatus = 'expiring_soon';
   }
 

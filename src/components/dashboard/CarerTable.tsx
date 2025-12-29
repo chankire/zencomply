@@ -52,14 +52,16 @@ export function CarerTable({ carers }: CarerTableProps) {
         return b.documents.length - a.documents.length;
       case 'status':
       default:
-        const statusOrder = { expired: 0, expiring_soon: 1, compliant: 2, missing: 3 };
+        // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
+        const statusOrder = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 };
         return statusOrder[a.overallStatus] - statusOrder[b.overallStatus];
     }
   });
 
   const filterOptions: { value: FilterOption; label: string }[] = [
     { value: 'all', label: 'All Carers' },
-    { value: 'expired', label: 'Non-Compliant' },
+    { value: 'expired', label: 'Expired Documents' },
+    { value: 'missing', label: 'Missing Documents' },
     { value: 'expiring_soon', label: 'Expiring Soon' },
     { value: 'compliant', label: 'Compliant' },
   ];

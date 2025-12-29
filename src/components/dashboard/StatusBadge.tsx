@@ -32,10 +32,10 @@ const statusConfig = {
     dotClassName: 'bg-red-500',
   },
   missing: {
-    label: 'Missing',
+    label: 'Incomplete',
     icon: Clock,
-    className: 'bg-slate-50 text-slate-700 border-slate-200',
-    dotClassName: 'bg-slate-500',
+    className: 'bg-blue-50 text-blue-700 border-blue-200',
+    dotClassName: 'bg-blue-500',
   },
 };
 
