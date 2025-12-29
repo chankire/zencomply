@@ -27,10 +27,10 @@ export default function DashboardPage() {
     loadData();
   }, []);
 
-  const loadData = () => {
+  const loadData = async () => {
     setIsLoading(true);
     try {
-      const loadedCarers = getCarers();
+      const loadedCarers = await getCarers();
       setCarers(loadedCarers);
       setMetrics(calculateMetrics(loadedCarers));
       setActionItems(generateActionItems(loadedCarers));

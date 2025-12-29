@@ -296,7 +296,7 @@ export async function loadDemoData(): Promise<void> {
   });
 
   // Add to storage
-  addDocuments(documents);
+  await addDocuments(documents);
 
   // Small delay for UX
   await new Promise(resolve => setTimeout(resolve, 500));

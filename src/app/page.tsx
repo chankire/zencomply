@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Header } from '@/components/Header';
@@ -20,6 +20,12 @@ export default function UploadPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [processedCount, setProcessedCount] = useState(0);
+  const [hasExistingData, setHasExistingData] = useState(false);
+
+  // Check for existing data on mount
+  useEffect(() => {
+    hasDemoData().then(setHasExistingData);
+  }, []);
 
   const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
     // Create upload progress entries
@@ -107,7 +113,8 @@ export default function UploadPage() {
 
     // Save all processed documents
     if (processedDocs.length > 0) {
-      addDocuments(processedDocs);
+      await addDocuments(processedDocs);
+      setHasExistingData(true);
     }
 
     setIsProcessing(false);
@@ -137,10 +144,11 @@ export default function UploadPage() {
     clearStorage();
     setFiles([]);
     setProcessedCount(0);
+    setHasExistingData(false);
   }, []);
 
   const completedFiles = files.filter(f => f.status === 'complete');
-  const hasData = hasDemoData() || completedFiles.length > 0;
+  const hasData = hasExistingData || completedFiles.length > 0;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">

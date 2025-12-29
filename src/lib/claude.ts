@@ -5,6 +5,9 @@ import { calculateDocumentStatus, getComplianceRule } from './compliance-rules';
 // Initialize Anthropic client - will use ANTHROPIC_API_KEY env variable
 const anthropic = new Anthropic();
 
+// Data minimization: Limit text sent to Claude API (GDPR compliance)
+const MAX_TEXT_LENGTH = 4000; // characters
+
 const EXTRACTION_PROMPT = `You are an expert document analyzer for Irish healthcare compliance. Analyze this document and extract the following information.
 
 DOCUMENT TYPES TO IDENTIFY:
@@ -124,13 +127,20 @@ export async function analyzeDocumentText(
   fileName: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
   try {
+    // Data minimization: Truncate text to reduce data sent to third-party processor
+    let processedText = textContent;
+    if (textContent.length > MAX_TEXT_LENGTH) {
+      processedText = textContent.substring(0, MAX_TEXT_LENGTH);
+      console.warn(`⚠️ Document text truncated from ${textContent.length} to ${MAX_TEXT_LENGTH} characters (data minimization)`);
+    }
+
     const response = await anthropic.messages.create({
       model: 'claude-sonnet-4-20250514',
       max_tokens: 1024,
       messages: [
         {
           role: 'user',
-          content: `${EXTRACTION_PROMPT}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${textContent}`,
+          content: `${EXTRACTION_PROMPT}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${processedText}`,
         },
       ],
     });

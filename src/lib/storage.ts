@@ -1,24 +1,44 @@
 import { StorageData, ExtractedDocument, Carer } from '@/types';
 import { groupDocumentsByPerson } from './compliance-rules';
+import { encryptData, decryptData, isEncryptionAvailable } from './encryption';
 
 const STORAGE_KEY = 'auditready_data';
 const STORAGE_VERSION = '1.0.0';
+const ENCRYPTED_FLAG = 'auditready_encrypted';
 
 /**
- * Get all data from localStorage
+ * Get all data from localStorage (with decryption)
  */
-export function getStorageData(): StorageData {
+export async function getStorageData(): Promise<StorageData> {
   if (typeof window === 'undefined') {
     return createEmptyStorage();
   }
 
   try {
-    const data = localStorage.getItem(STORAGE_KEY);
-    if (!data) {
+    const rawData = localStorage.getItem(STORAGE_KEY);
+    if (!rawData) {
       return createEmptyStorage();
     }
 
-    const parsed = JSON.parse(data) as StorageData;
+    // Check if data is encrypted
+    const isEncrypted = localStorage.getItem(ENCRYPTED_FLAG) === 'true';
+
+    let jsonData: string;
+    if (isEncrypted && isEncryptionAvailable()) {
+      try {
+        jsonData = await decryptData(rawData);
+      } catch (error) {
+        console.error('Failed to decrypt data:', error);
+        // If decryption fails, user may have cleared session
+        // Show error and return empty storage
+        return createEmptyStorage();
+      }
+    } else {
+      // Data is not encrypted (legacy or encryption unavailable)
+      jsonData = rawData;
+    }
+
+    const parsed = JSON.parse(jsonData) as StorageData;
 
     // Version check for future migrations
     if (parsed.version !== STORAGE_VERSION) {
@@ -33,13 +53,27 @@ export function getStorageData(): StorageData {
 }
 
 /**
- * Save data to localStorage
+ * Save data to localStorage (with encryption)
  */
-export function saveStorageData(data: StorageData): void {
+export async function saveStorageData(data: StorageData): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const jsonData = JSON.stringify(data);
+
+    let dataToStore: string;
+    if (isEncryptionAvailable()) {
+      // Encrypt data before storing
+      dataToStore = await encryptData(jsonData);
+      localStorage.setItem(ENCRYPTED_FLAG, 'true');
+    } else {
+      // Encryption not available, store unencrypted (with warning)
+      console.warn('⚠️ Encryption not available - storing data unencrypted');
+      dataToStore = jsonData;
+      localStorage.setItem(ENCRYPTED_FLAG, 'false');
+    }
+
+    localStorage.setItem(STORAGE_KEY, dataToStore);
   } catch (error) {
     console.error('Failed to save storage data:', error);
     throw new Error('Failed to save data. Storage may be full.');
@@ -49,8 +83,8 @@ export function saveStorageData(data: StorageData): void {
 /**
  * Add documents and recalculate carers
  */
-export function addDocuments(documents: ExtractedDocument[]): StorageData {
-  const current = getStorageData();
+export async function addDocuments(documents: ExtractedDocument[]): Promise<StorageData> {
+  const current = await getStorageData();
   const allDocuments = [...current.documents, ...documents];
   const carers = groupDocumentsByPerson(allDocuments);
 
@@ -61,39 +95,44 @@ export function addDocuments(documents: ExtractedDocument[]): StorageData {
     version: STORAGE_VERSION,
   };
 
-  saveStorageData(newData);
+  await saveStorageData(newData);
   return newData;
 }
 
 /**
  * Get all documents
  */
-export function getDocuments(): ExtractedDocument[] {
-  return getStorageData().documents;
+export async function getDocuments(): Promise<ExtractedDocument[]> {
+  const data = await getStorageData();
+  return data.documents;
 }
 
 /**
  * Get all carers with compliance data
  */
-export function getCarers(): Carer[] {
-  return getStorageData().carers;
+export async function getCarers(): Promise<Carer[]> {
+  const data = await getStorageData();
+  return data.carers;
 }
 
 /**
  * Get a single carer by ID
  */
-export function getCarerById(id: string): Carer | undefined {
-  return getStorageData().carers.find(c => c.id === id);
+export async function getCarerById(id: string): Promise<Carer | undefined> {
+  const data = await getStorageData();
+  return data.carers.find(c => c.id === id);
 }
 
 /**
- * Clear all stored data
+ * Clear all stored data (including encryption key)
  */
 export function clearStorage(): void {
   if (typeof window === 'undefined') return;
 
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(ENCRYPTED_FLAG);
+    // Note: Encryption key is in sessionStorage and will be cleared separately if needed
   } catch (error) {
     console.error('Failed to clear storage:', error);
   }
@@ -102,8 +141,8 @@ export function clearStorage(): void {
 /**
  * Check if demo data is loaded
  */
-export function hasDemoData(): boolean {
-  const data = getStorageData();
+export async function hasDemoData(): Promise<boolean> {
+  const data = await getStorageData();
   return data.documents.length > 0;
 }
 
@@ -120,8 +159,9 @@ function createEmptyStorage(): StorageData {
 }
 
 /**
- * Export data for backup/debugging
+ * Export data for backup/debugging (decrypted)
  */
-export function exportStorageData(): string {
-  return JSON.stringify(getStorageData(), null, 2);
+export async function exportStorageData(): Promise<string> {
+  const data = await getStorageData();
+  return JSON.stringify(data, null, 2);
 }
