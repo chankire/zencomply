@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, Filter, ArrowUpDown, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -17,16 +17,22 @@ import { cn } from '@/lib/utils';
 
 interface CarerTableProps {
   carers: Carer[];
+  initialFilter?: 'all' | ComplianceStatus;
 }
 
 type SortOption = 'name' | 'status' | 'documents';
 type FilterOption = 'all' | ComplianceStatus;
 
-export function CarerTable({ carers }: CarerTableProps) {
+export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterOption>('all');
+  const [filter, setFilter] = useState<FilterOption>(initialFilter);
   const [sort, setSort] = useState<SortOption>('status');
   const [selectedCarer, setSelectedCarer] = useState<Carer | null>(null);
+
+  // Update filter when initialFilter changes
+  useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
 
   // Filter carers
   const filteredCarers = carers.filter((carer) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Header } from '@/components/Header';
@@ -10,10 +10,11 @@ import { ExportButton } from '@/components/export/ExportButton';
 import { Button } from '@/components/ui/button';
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Carer, ComplianceMetrics as Metrics, ActionItem } from '@/types';
 import { getCarers } from '@/lib/storage';
 import { calculateMetrics, generateActionItems } from '@/lib/compliance-rules';
-import { Upload, AlertTriangle, RefreshCw, Sparkles, TrendingUp } from 'lucide-react';
+import { Upload, AlertTriangle, RefreshCw, Sparkles, TrendingUp, Eye } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 
 export default function DashboardPage() {
@@ -22,6 +23,9 @@ export default function DashboardPage() {
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'compliant' | 'expiring_soon' | 'expired' | 'missing'>('all');
+  const [showAllActionItems, setShowAllActionItems] = useState(false);
+  const carerTableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     loadData();
@@ -45,6 +49,14 @@ export default function DashboardPage() {
     setIsLoading(true);
     await loadDemoData();
     loadData();
+  };
+
+  const handleFilterClick = (filter: 'all' | 'compliant' | 'expiring_soon' | 'expired') => {
+    setStatusFilter(filter);
+    // Scroll to carer table
+    setTimeout(() => {
+      carerTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
   };
 
   const urgentItems = actionItems.filter(i => i.priority === 'urgent');
@@ -161,8 +173,12 @@ export default function DashboardPage() {
                     </li>
                   ))}
                   {urgentItems.length > 3 && (
-                    <li className="text-sm text-red-700 font-medium">
-                      + {urgentItems.length - 3} more items requiring attention
+                    <li
+                      className="text-sm text-red-700 font-medium cursor-pointer hover:underline flex items-center gap-1"
+                      onClick={() => setShowAllActionItems(true)}
+                    >
+                      <Eye className="w-3 h-3" />
+                      + {urgentItems.length - 3} more items requiring attention (click to view)
                     </li>
                   )}
                 </ul>
@@ -179,12 +195,13 @@ export default function DashboardPage() {
             transition={{ delay: 0.1 }}
             className="mb-10"
           >
-            <ComplianceMetrics metrics={metrics} />
+            <ComplianceMetrics metrics={metrics} onFilterClick={handleFilterClick} />
           </motion.div>
         )}
 
         {/* Carers list */}
         <motion.div
+          ref={carerTableRef}
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
@@ -192,14 +209,28 @@ export default function DashboardPage() {
           <GlassCard>
             <GlassCardHeader>
               <div className="flex items-center justify-between">
-                <GlassCardTitle>Carer Compliance Status</GlassCardTitle>
+                <div>
+                  <GlassCardTitle>Carer Compliance Status</GlassCardTitle>
+                  {statusFilter !== 'all' && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      Filtered by: <span className="font-medium">{statusFilter.replace('_', ' ')}</span>
+                      {' · '}
+                      <button
+                        onClick={() => setStatusFilter('all')}
+                        className="text-emerald-600 hover:underline"
+                      >
+                        Clear filter
+                      </button>
+                    </p>
+                  )}
+                </div>
                 <span className="text-sm text-gray-500 font-medium px-3 py-1 rounded-full bg-gray-100">
                   {carers.length} carers
                 </span>
               </div>
             </GlassCardHeader>
             <GlassCardContent>
-              <CarerTable carers={carers} />
+              <CarerTable carers={carers} initialFilter={statusFilter} />
             </GlassCardContent>
           </GlassCard>
         </motion.div>
@@ -226,6 +257,53 @@ export default function DashboardPage() {
           </GlassCard>
         </motion.div>
       </main>
+
+      {/* All Action Items Dialog */}
+      <Dialog open={showAllActionItems} onOpenChange={setShowAllActionItems}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>All Action Items ({urgentItems.length} urgent)</DialogTitle>
+            <DialogDescription>
+              Items requiring immediate attention
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {urgentItems.map((item, index) => (
+              <div
+                key={index}
+                className={`p-4 rounded-lg border-2 ${
+                  item.priority === 'urgent'
+                    ? 'border-red-200 bg-red-50'
+                    : 'border-amber-200 bg-amber-50'
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <AlertTriangle className={`w-5 h-5 flex-shrink-0 mt-0.5 ${
+                    item.priority === 'urgent' ? 'text-red-600' : 'text-amber-600'
+                  }`} />
+                  <div className="flex-1">
+                    <h4 className="font-semibold text-gray-900 mb-1">
+                      {item.carerName}
+                    </h4>
+                    <p className="text-sm text-gray-700 mb-2">
+                      <strong>Issue:</strong> {item.issue}
+                    </p>
+                    <p className="text-sm text-gray-600 mb-2">
+                      <strong>Action:</strong> {item.recommendedAction}
+                    </p>
+                    {item.dueDate && (
+                      <p className="text-xs text-gray-500">
+                        Due: {new Date(item.dueDate).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

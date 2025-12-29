@@ -183,7 +183,7 @@ export default function UploadPage() {
           <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
             Drop your carer HR files and let AI extract compliance data instantly.
             <br />
-            <span className="text-emerald-600 font-semibold">Transform 45 minutes into 5 minutes per file.</span>
+            <span className="text-emerald-600 font-semibold">97% faster compliance audits with AI automation.</span>
           </p>
         </motion.div>
 
@@ -314,7 +314,7 @@ export default function UploadPage() {
                 </motion.div>
                 <h3 className="font-bold text-gray-900 mb-2 text-lg">97% Time Savings</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  From 45 minutes to 5 minutes per carer file
+                  Automated extraction and compliance checking
                 </p>
               </GlassCardContent>
             </GlassCard>

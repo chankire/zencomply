@@ -6,9 +6,10 @@ import { ComplianceMetrics as Metrics } from '@/types';
 
 interface ComplianceMetricsProps {
   metrics: Metrics;
+  onFilterClick?: (filter: 'all' | 'compliant' | 'expiring_soon' | 'expired') => void;
 }
 
-export function ComplianceMetrics({ metrics }: ComplianceMetricsProps) {
+export function ComplianceMetrics({ metrics, onFilterClick }: ComplianceMetricsProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
       <MetricCard
@@ -17,6 +18,7 @@ export function ComplianceMetrics({ metrics }: ComplianceMetricsProps) {
         icon={Users}
         variant="default"
         animated={true}
+        onClick={onFilterClick ? () => onFilterClick('all') : undefined}
       />
 
       <MetricCard
@@ -35,6 +37,7 @@ export function ComplianceMetrics({ metrics }: ComplianceMetricsProps) {
         variant="success"
         subtitle="Meeting all requirements"
         animated={true}
+        onClick={onFilterClick ? () => onFilterClick('compliant') : undefined}
       />
 
       <MetricCard
@@ -44,6 +47,7 @@ export function ComplianceMetrics({ metrics }: ComplianceMetricsProps) {
         variant="warning"
         subtitle="Action needed within 30 days"
         animated={true}
+        onClick={onFilterClick ? () => onFilterClick('expiring_soon') : undefined}
       />
 
       <MetricCard
@@ -53,6 +57,7 @@ export function ComplianceMetrics({ metrics }: ComplianceMetricsProps) {
         variant="danger"
         subtitle={metrics.nonCompliantCarers > 0 ? "Urgent attention required" : "All clear"}
         animated={true}
+        onClick={onFilterClick ? () => onFilterClick('expired') : undefined}
       />
 
       <MetricCard

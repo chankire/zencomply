@@ -15,6 +15,7 @@ interface MetricCardProps {
   variant?: 'success' | 'warning' | 'danger' | 'info' | 'default';
   animated?: boolean;
   className?: string;
+  onClick?: () => void;
 }
 
 const variantStyles = {
@@ -72,6 +73,7 @@ export function MetricCard({
   variant = 'default',
   animated = true,
   className,
+  onClick,
 }: MetricCardProps) {
   const styles = variantStyles[variant];
   const numericValue = typeof value === 'number' ? value : null;
@@ -81,10 +83,12 @@ export function MetricCard({
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
       transition={{ duration: 0.3 }}
+      onClick={onClick}
       className={cn(
         "glass-card-hover p-6",
         styles.border,
         styles.glow,
+        onClick && "cursor-pointer hover:scale-105 transition-transform",
         className
       )}
     >

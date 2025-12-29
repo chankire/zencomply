@@ -10,12 +10,12 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "AuditReady - Healthcare Compliance Automation",
-  description: "AI-powered compliance audit automation for Irish healthcare providers. Reduce audit time from 45 minutes to 5 minutes per carer file.",
+  description: "AI-powered compliance audit automation for Irish healthcare providers. Achieve 97% faster compliance audits with automated document analysis.",
   keywords: ["HIQA", "compliance", "healthcare", "Ireland", "audit", "carers", "training certificates"],
   authors: [{ name: "AuditReady" }],
   openGraph: {
     title: "AuditReady - Healthcare Compliance Automation",
-    description: "AI-powered compliance audit automation for Irish healthcare providers",
+    description: "AI-powered compliance audit automation for Irish healthcare providers. 97% faster audits.",
     type: "website",
   },
 };
