@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, Shield, Lock, Database, FileText, UserCheck, AlertCircle } from 'lucide-react';
+import { logAuditEvent } from '@/lib/audit-log';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,10 +31,13 @@ export function PrivacyNotice() {
     }
   }, []);
 
-  const handleAccept = () => {
+  const handleAccept = async () => {
     localStorage.setItem(PRIVACY_CONSENT_KEY, PRIVACY_CONSENT_VERSION);
     setShowBanner(false);
     setShowFullNotice(false);
+
+    // Log consent
+    await logAuditEvent('PRIVACY_CONSENT_GIVEN', `User consented to privacy notice v${PRIVACY_CONSENT_VERSION}`);
   };
 
   const handleDecline = () => {

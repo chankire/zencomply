@@ -140,8 +140,8 @@ export default function UploadPage() {
     }
   }, [router]);
 
-  const handleClearData = useCallback(() => {
-    clearStorage();
+  const handleClearData = useCallback(async () => {
+    await clearStorage();
     setFiles([]);
     setProcessedCount(0);
     setHasExistingData(false);

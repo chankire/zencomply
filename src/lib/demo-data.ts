@@ -1,6 +1,7 @@
 import { ExtractedDocument } from '@/types';
 import { addDocuments, clearStorage } from './storage';
 import { calculateDocumentStatus } from './compliance-rules';
+import { logAuditEvent } from './audit-log';
 
 // Demo data matching the sample documents from the HIQA Audit Folder
 // Updated for December 2025 timeframe
@@ -281,7 +282,7 @@ const DEMO_DOCUMENTS: Omit<ExtractedDocument, 'id' | 'status' | 'daysUntilExpiry
  */
 export async function loadDemoData(): Promise<void> {
   // Clear existing data first
-  clearStorage();
+  await clearStorage();
 
   // Add calculated status to each document
   const documents: ExtractedDocument[] = DEMO_DOCUMENTS.map((doc, index) => {
@@ -297,6 +298,14 @@ export async function loadDemoData(): Promise<void> {
 
   // Add to storage
   await addDocuments(documents);
+
+  // Log demo data load
+  await logAuditEvent('DEMO_DATA_LOADED', 'Demo data loaded into system', {
+    details: {
+      documentCount: documents.length,
+      carerCount: new Set(documents.map(d => d.personName)).size,
+    },
+  });
 
   // Small delay for UX
   await new Promise(resolve => setTimeout(resolve, 500));

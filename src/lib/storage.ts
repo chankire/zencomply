@@ -1,6 +1,7 @@
 import { StorageData, ExtractedDocument, Carer } from '@/types';
 import { groupDocumentsByPerson } from './compliance-rules';
 import { encryptData, decryptData, isEncryptionAvailable } from './encryption';
+import { logAuditEvent } from './audit-log';
 
 const STORAGE_KEY = 'auditready_data';
 const STORAGE_VERSION = '1.0.0';
@@ -96,6 +97,19 @@ export async function addDocuments(documents: ExtractedDocument[]): Promise<Stor
   };
 
   await saveStorageData(newData);
+
+  // Log audit event for each document added
+  for (const doc of documents) {
+    await logAuditEvent('DOCUMENT_UPLOADED', `Document uploaded: ${doc.fileName}`, {
+      dataSubject: doc.personName,
+      details: {
+        fileName: doc.fileName,
+        documentType: doc.documentTypeDisplay,
+        uploadedAt: doc.uploadedAt,
+      },
+    });
+  }
+
   return newData;
 }
 
@@ -126,10 +140,13 @@ export async function getCarerById(id: string): Promise<Carer | undefined> {
 /**
  * Clear all stored data (including encryption key)
  */
-export function clearStorage(): void {
+export async function clearStorage(): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
+    // Log before clearing
+    await logAuditEvent('DATA_CLEARED', 'All application data cleared by user');
+
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(ENCRYPTED_FLAG);
     // Note: Encryption key is in sessionStorage and will be cleared separately if needed
@@ -163,5 +180,15 @@ function createEmptyStorage(): StorageData {
  */
 export async function exportStorageData(): Promise<string> {
   const data = await getStorageData();
+
+  // Log export action
+  await logAuditEvent('DATA_EXPORTED', 'Application data exported', {
+    details: {
+      documentCount: data.documents.length,
+      carerCount: data.carers.length,
+      exportDate: new Date().toISOString(),
+    },
+  });
+
   return JSON.stringify(data, null, 2);
 }
