@@ -143,7 +143,7 @@ export async function logAuditEvent(
     const entries = await getAuditLogs();
 
     const newEntry: AuditLogEntry = {
-      id: `audit_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
+      id: `audit_${Date.now()}_${globalThis.crypto.randomUUID().substring(0, 8)}`,
       timestamp: new Date().toISOString(),
       eventType,
       description,

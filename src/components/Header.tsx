@@ -1,9 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Shield, LayoutDashboard, Upload, FileText } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Shield, LayoutDashboard, Upload, FileText, Home, LogOut, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAuth } from './AuthGuard';
+import { demoLogout } from '@/lib/demo-auth';
+import { Button } from './ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 
 const navigation = [
   { name: 'Upload', href: '/', icon: Upload },
@@ -12,22 +22,30 @@ const navigation = [
 
 export function Header() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const handleLogout = () => {
+    demoLogout();
+    router.push('/login');
+  };
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/60">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="flex items-center justify-center w-9 h-9 rounded-lg bg-emerald-600">
-              <Shield className="w-5 h-5 text-white" />
+          {/* Logo - Right at Home Branded */}
+          <Link href="/" className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 shadow-lg shadow-blue-500/25">
+              <Home className="w-5 h-5 text-white" />
             </div>
             <div className="flex flex-col">
-              <span className="text-lg font-semibold text-slate-900 leading-tight">
-                AuditReady
+              <span className="text-lg font-bold text-slate-900 leading-tight tracking-tight">
+                Right at Home
               </span>
-              <span className="text-[10px] text-slate-500 leading-tight -mt-0.5">
-                HIQA Compliance
+              <span className="text-[10px] text-slate-500 leading-tight -mt-0.5 flex items-center gap-1">
+                <Shield className="w-2.5 h-2.5" />
+                Compliance Portal
               </span>
             </div>
           </Link>
@@ -56,12 +74,43 @@ export function Header() {
             })}
           </nav>
 
-          {/* HIQA Badge */}
-          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
-            <FileText className="w-4 h-4 text-emerald-600" />
-            <span className="text-xs font-medium text-emerald-700">
-              HIQA 2025-2026 Ready
-            </span>
+          {/* HIQA Badge & User Menu */}
+          <div className="hidden md:flex items-center gap-3">
+            <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
+              <FileText className="w-4 h-4 text-emerald-600" />
+              <span className="text-xs font-medium text-emerald-700">
+                HIQA 2025-2026 Ready
+              </span>
+            </div>
+            <div className="h-6 w-px bg-slate-200" />
+
+            {/* User Menu */}
+            {user && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="gap-2">
+                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center">
+                      <User className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="text-sm font-medium text-slate-700 hidden lg:inline">
+                      {user.name}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-medium text-slate-900">{user.name}</p>
+                    <p className="text-xs text-slate-500">{user.email}</p>
+                    <p className="text-xs text-slate-400 mt-1">{user.organization}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout} className="text-red-600 focus:text-red-600 focus:bg-red-50">
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>

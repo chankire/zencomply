@@ -231,7 +231,7 @@ export function createExtractedDocument(
   );
 
   return {
-    id: `doc_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
+    id: `doc_${Date.now()}_${globalThis.crypto.randomUUID().substring(0, 8)}`,
     fileName,
     fileType,
     uploadedAt: new Date().toISOString(),

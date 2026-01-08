@@ -30,7 +30,7 @@ export default function UploadPage() {
   const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
     // Create upload progress entries
     const newFiles: UploadProgress[] = selectedFiles.map(file => ({
-      fileId: `${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
+      fileId: `${Date.now()}_${globalThis.crypto.randomUUID().substring(0, 8)}`,
       fileName: file.name,
       status: 'pending',
       progress: 0,
@@ -173,17 +173,17 @@ export default function UploadPage() {
           </motion.div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-6 tracking-tight">
-            Upload Compliance
+            Carer Compliance
             <br />
-            <span className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-transparent">
-              Documents
+            <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">
+              Made Simple
             </span>
           </h1>
 
           <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Drop your carer HR files and let AI extract compliance data instantly.
+            Upload your carer documents and let AI instantly verify HIQA compliance.
             <br />
-            <span className="text-emerald-600 font-semibold">97% faster compliance audits with AI automation.</span>
+            <span className="text-blue-600 font-semibold">From 45 minutes to 5 minutes per carer file.</span>
           </p>
         </motion.div>
 

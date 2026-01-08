@@ -14,11 +14,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Carer, ComplianceMetrics as Metrics, ActionItem } from '@/types';
 import { getCarers } from '@/lib/storage';
 import { calculateMetrics, generateActionItems } from '@/lib/compliance-rules';
-import { Upload, AlertTriangle, RefreshCw, Sparkles, TrendingUp, Eye } from 'lucide-react';
+import { Upload, AlertTriangle, RefreshCw, Sparkles, TrendingUp, Eye, Calendar, Users, Building2 } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
+import { useAuth } from '@/components/AuthGuard';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [carers, setCarers] = useState<Carer[]>([]);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [actionItems, setActionItems] = useState<ActionItem[]>([]);
@@ -150,6 +152,36 @@ export default function DashboardPage() {
       <Header />
 
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Welcome Banner */}
+        {user && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-6 p-4 rounded-xl bg-gradient-to-r from-sky-500/10 via-blue-500/10 to-indigo-500/10 border border-sky-200/50"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                  <Building2 className="w-6 h-6 text-white" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">
+                    Welcome back, {user.organization}
+                  </h2>
+                  <p className="text-sm text-gray-600 flex items-center gap-2">
+                    <Calendar className="w-3.5 h-3.5" />
+                    {new Date().toLocaleDateString('en-IE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                  </p>
+                </div>
+              </div>
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-white/80 rounded-full border border-sky-200/50 text-xs font-medium text-sky-700">
+                <Users className="w-3.5 h-3.5" />
+                {carers.length} Carers Tracked
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* Page header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
