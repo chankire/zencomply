@@ -40,7 +40,7 @@ export interface AuditLogEntry {
   timestamp: string;
   eventType: AuditEventType;
   description: string;
-  details?: Record<string, any>;
+  details?: Record<string, unknown>;
   userAgent?: string;
   ipAddress?: string; // Not collected by default for privacy
   dataSubject?: string; // Person name if applicable
@@ -135,7 +135,7 @@ export async function logAuditEvent(
   eventType: AuditEventType,
   description: string,
   options?: {
-    details?: Record<string, any>;
+    details?: Record<string, unknown>;
     dataSubject?: string;
   }
 ): Promise<void> {
@@ -143,7 +143,7 @@ export async function logAuditEvent(
     const entries = await getAuditLogs();
 
     const newEntry: AuditLogEntry = {
-      id: `audit_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `audit_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
       timestamp: new Date().toISOString(),
       eventType,
       description,
@@ -180,6 +180,18 @@ export async function exportAuditLogs(): Promise<string> {
 }
 
 /**
+ * Escape a value for CSV to prevent CSV injection attacks
+ * Properly escapes quotes and handles formula injection
+ */
+function escapeCSVValue(value: string): string {
+  // Convert to string and escape double quotes by doubling them
+  const escaped = String(value).replace(/"/g, '""');
+  // Prevent formula injection by prefixing with single quote if starts with =, +, -, @, \t, \r
+  const sanitized = /^[=+\-@\t\r]/.test(escaped) ? `'${escaped}` : escaped;
+  return `"${sanitized}"`;
+}
+
+/**
  * Export audit logs as CSV
  */
 export async function exportAuditLogsCSV(): Promise<string> {
@@ -196,8 +208,8 @@ export async function exportAuditLogsCSV(): Promise<string> {
   ]);
 
   const csv = [
-    headers.join(','),
-    ...rows.map(row => row.map(cell => `"${cell}"`).join(',')),
+    headers.map(h => escapeCSVValue(h)).join(','),
+    ...rows.map(row => row.map(cell => escapeCSVValue(cell)).join(',')),
   ].join('\n');
 
   await logAuditEvent('AUDIT_LOG_EXPORTED', 'Audit logs exported as CSV', {

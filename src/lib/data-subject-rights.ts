@@ -26,7 +26,7 @@ export interface SubjectAccessRequestResponse {
   personalData: {
     documents: ExtractedDocument[];
     compliance: Carer | null;
-    auditLogs: any[];
+    auditLogs: unknown[];
   };
   dataProcessingInfo: {
     purposes: string[];
@@ -306,7 +306,7 @@ export async function withdrawConsent(): Promise<void> {
   await logAuditEvent('PRIVACY_CONSENT_WITHDRAWN', 'User withdrew privacy consent - all data will be deleted');
 
   // Clear all application data
-  clearStorage();
+  await clearStorage();
 
   // Note: Audit logs are typically retained for accountability
   // even after consent withdrawal

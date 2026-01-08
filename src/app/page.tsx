@@ -30,7 +30,7 @@ export default function UploadPage() {
   const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
     // Create upload progress entries
     const newFiles: UploadProgress[] = selectedFiles.map(file => ({
-      fileId: `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      fileId: `${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
       fileName: file.name,
       status: 'pending',
       progress: 0,

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Search, Filter, ArrowUpDown, User } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,10 @@ interface CarerTableProps {
 type SortOption = 'name' | 'status' | 'documents';
 type FilterOption = 'all' | ComplianceStatus;
 
+// Status priority order for sorting (consistent across the app)
+// Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
+const STATUS_ORDER = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 } as const;
+
 export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterOption>(initialFilter);
@@ -34,35 +38,38 @@ export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
     setFilter(initialFilter);
   }, [initialFilter]);
 
-  // Filter carers
-  const filteredCarers = carers.filter((carer) => {
-    // Search filter
-    if (search && !carer.name.toLowerCase().includes(search.toLowerCase())) {
-      return false;
-    }
+  // Filter carers - memoized to prevent unnecessary recalculations
+  const filteredCarers = useMemo(() => {
+    return carers.filter((carer) => {
+      // Search filter
+      if (search && !carer.name.toLowerCase().includes(search.toLowerCase())) {
+        return false;
+      }
 
-    // Status filter
-    if (filter !== 'all' && carer.overallStatus !== filter) {
-      return false;
-    }
+      // Status filter
+      if (filter !== 'all' && carer.overallStatus !== filter) {
+        return false;
+      }
 
-    return true;
-  });
+      return true;
+    });
+  }, [carers, search, filter]);
 
-  // Sort carers
-  const sortedCarers = [...filteredCarers].sort((a, b) => {
-    switch (sort) {
-      case 'name':
-        return a.name.localeCompare(b.name);
-      case 'documents':
-        return b.documents.length - a.documents.length;
-      case 'status':
-      default:
-        // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
-        const statusOrder = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 };
-        return statusOrder[a.overallStatus] - statusOrder[b.overallStatus];
-    }
-  });
+  // Sort carers - memoized to prevent unnecessary recalculations
+  const sortedCarers = useMemo(() => {
+    return [...filteredCarers].sort((a, b) => {
+      switch (sort) {
+        case 'name':
+          return a.name.localeCompare(b.name);
+        case 'documents':
+          return b.documents.length - a.documents.length;
+        case 'status':
+        default:
+          // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
+          return STATUS_ORDER[a.overallStatus] - STATUS_ORDER[b.overallStatus];
+      }
+    });
+  }, [filteredCarers, sort]);
 
   const filterOptions: { value: FilterOption; label: string }[] = [
     { value: 'all', label: 'All Carers' },

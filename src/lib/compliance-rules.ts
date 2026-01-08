@@ -229,9 +229,10 @@ export function groupDocumentsByPerson(documents: ExtractedDocument[]): Carer[] 
     });
   });
 
-  // Sort: non-compliant first, then expiring, then compliant
+  // Sort: expired first, then missing, then expiring_soon, then compliant
+  // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
   return carers.sort((a, b) => {
-    const statusOrder = { expired: 0, expiring_soon: 1, compliant: 2, missing: 3 };
+    const statusOrder = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 };
     return statusOrder[a.overallStatus] - statusOrder[b.overallStatus];
   });
 }

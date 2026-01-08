@@ -63,7 +63,7 @@ export async function analyzeDocument(
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
   try {
     const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: 'claude-sonnet-4-20250514' as const,
       max_tokens: 1024,
       messages: [
         {
@@ -135,7 +135,7 @@ export async function analyzeDocumentText(
     }
 
     const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
+      model: 'claude-sonnet-4-20250514' as const,
       max_tokens: 1024,
       messages: [
         {
@@ -231,7 +231,7 @@ export function createExtractedDocument(
   );
 
   return {
-    id: `doc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+    id: `doc_${Date.now()}_${crypto.randomUUID().substring(0, 8)}`,
     fileName,
     fileType,
     uploadedAt: new Date().toISOString(),

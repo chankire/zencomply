@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Header } from '@/components/Header';
@@ -27,11 +27,7 @@ export default function DashboardPage() {
   const [showAllActionItems, setShowAllActionItems] = useState(false);
   const carerTableRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
       const loadedCarers = await getCarers();
@@ -43,21 +39,51 @@ export default function DashboardPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
-  const handleLoadDemo = async () => {
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchData = async () => {
+      setIsLoading(true);
+      try {
+        const loadedCarers = await getCarers();
+        if (!cancelled) {
+          setCarers(loadedCarers);
+          setMetrics(calculateMetrics(loadedCarers));
+          setActionItems(generateActionItems(loadedCarers));
+        }
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to load data:', error);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchData();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLoadDemo = useCallback(async () => {
     setIsLoading(true);
     await loadDemoData();
     loadData();
-  };
+  }, [loadData]);
 
-  const handleFilterClick = (filter: 'all' | 'compliant' | 'expiring_soon' | 'expired') => {
+  const handleFilterClick = useCallback((filter: 'all' | 'compliant' | 'expiring_soon' | 'expired') => {
     setStatusFilter(filter);
     // Scroll to carer table
     setTimeout(() => {
       carerTableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 100);
-  };
+  }, []);
 
   const urgentItems = actionItems.filter(i => i.priority === 'urgent');
 

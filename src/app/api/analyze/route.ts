@@ -5,6 +5,14 @@ import mammoth from 'mammoth';
 export const runtime = 'nodejs';
 export const maxDuration = 60; // Allow up to 60 seconds for document analysis
 
+// Security constants
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB limit
+const VALID_MIME_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+] as const;
+const VALID_EXTENSIONS = ['pdf', 'docx'] as const;
+
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
@@ -17,10 +25,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Security: Validate file size to prevent DoS attacks
+    if (file.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { error: 'File too large. Maximum size is 10MB.' },
+        { status: 413 }
+      );
+    }
+
+    // Security: Validate MIME type
+    if (file.type && !VALID_MIME_TYPES.includes(file.type as typeof VALID_MIME_TYPES[number])) {
+      return NextResponse.json(
+        { error: 'Invalid file type. Please upload PDF or DOCX files.' },
+        { status: 400 }
+      );
+    }
+
     const fileName = file.name;
     const extension = fileName.split('.').pop()?.toLowerCase();
 
-    if (!extension || !['pdf', 'docx'].includes(extension)) {
+    if (!extension || !VALID_EXTENSIONS.includes(extension as typeof VALID_EXTENSIONS[number])) {
       return NextResponse.json(
         { error: 'Unsupported file type. Please upload PDF or DOCX files.' },
         { status: 400 }
