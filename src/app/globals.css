@@ -263,6 +263,31 @@
   border-color: rgba(16, 185, 129, 0.3);
 }
 
+/* Dark Glass Card Variant - for login pages on dark backgrounds */
+.glass-card-dark {
+  @apply rounded-2xl shadow-lg;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.glass-card-dark-hover {
+  @apply rounded-2xl shadow-lg transition-all duration-300;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(71, 85, 105, 0.5);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.glass-card-dark-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  border-color: rgba(59, 130, 246, 0.4);
+}
+
 /* Gradient Backgrounds */
 .gradient-emerald {
   background: linear-gradient(135deg, rgb(236 253 245) 0%, rgb(255 255 255) 100%);
