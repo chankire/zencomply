@@ -52,16 +52,14 @@ export async function POST(request: NextRequest) {
 
     if (isImage) {
       // Image files → use Claude vision API
+      // Use actual file.type (may differ from extension when client-side compression converts PNG→JPEG)
       const base64 = Buffer.from(arrayBuffer).toString('base64');
-      const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
+      const mimeType: 'image/png' | 'image/jpeg' =
+        file.type === 'image/png' ? 'image/png' : 'image/jpeg';
 
-      const extracted = await analyzeDocument(
-        base64,
-        fileName,
-        mimeType as 'image/png' | 'image/jpeg'
-      );
+      const extracted = await analyzeDocument(base64, fileName, mimeType);
 
-      const fileType = extension === 'png' ? 'png' : 'jpg';
+      const fileType = mimeType === 'image/png' ? 'png' : 'jpg';
       const document = createExtractedDocument(extracted, fileName, fileType as 'png' | 'jpg');
 
       return NextResponse.json({ document });

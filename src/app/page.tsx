@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { UploadProgress, ExtractedDocument } from '@/types';
 import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
+import { storeFileForPreview } from '@/lib/file-store';
 import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 
@@ -84,6 +85,9 @@ export default function UploadPage() {
 
         const { document } = await response.json();
         processedDocs.push(document);
+
+        // Store file in memory for preview on dashboard (session only, not persisted)
+        try { await storeFileForPreview(document.id, file); } catch { /* non-critical */ }
 
         // Update status to complete
         setFiles(prev =>

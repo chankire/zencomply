@@ -300,18 +300,6 @@ export function exportToPdf(carers: Carer[], organizationName: string = 'ZenComp
     doc.setTextColor(22, 163, 74);
     doc.text('All corrective actions resolved — organisation fully on track.', MARGIN, y);
   } else {
-    // Column headers
-    doc.setFillColor(241, 245, 249);
-    doc.rect(MARGIN, y, CONTENT_W, 7, 'F');
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(7.5);
-    doc.setTextColor(71, 85, 105);
-    doc.text('PRIORITY', MARGIN + 2, y + 5);
-    doc.text('CARER', MARGIN + 22, y + 5);
-    doc.text('SECTION', MARGIN + 62, y + 5);
-    doc.text('GAP / ACTION REQUIRED', MARGIN + 95, y + 5);
-    y += 10;
-
     let rowBg = false;
     openActions
       .sort((a, b) => {
@@ -319,38 +307,56 @@ export function exportToPdf(carers: Carer[], organizationName: string = 'ZenComp
         return po[a.priority] - po[b.priority];
       })
       .forEach(action => {
-        const gapText = doc.splitTextToSize(action.gap, 80);
-        const rowH = Math.max(10, gapText.length * 4 + 6);
-        y = checkY(y, rowH);
+        // Each action: stacked layout — top line: badge + carer + section, bottom line: gap text
+        const gapLines = doc.splitTextToSize(action.gap, CONTENT_W - 8);
+        const rowH = 8 + gapLines.length * 4.5 + 4;
+        y = checkY(y, rowH + 2);
 
+        // Row background
         if (rowBg) {
           doc.setFillColor(248, 250, 252);
-          doc.rect(MARGIN, y - 1, CONTENT_W, rowH, 'F');
+          doc.rect(MARGIN, y, CONTENT_W, rowH, 'F');
         }
         rowBg = !rowBg;
 
+        // Left border accent by priority
         const pRGB = priorityRGB[action.priority];
         doc.setFillColor(pRGB[0], pRGB[1], pRGB[2]);
-        doc.roundedRect(MARGIN + 2, y + 1, 16, 5.5, 1, 1, 'F');
+        doc.rect(MARGIN, y, 2.5, rowH, 'F');
+
+        // Priority badge
+        doc.setFillColor(pRGB[0], pRGB[1], pRGB[2]);
+        doc.roundedRect(MARGIN + 5, y + 1.5, 18, 5, 1, 1, 'F');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6);
         doc.setTextColor(255, 255, 255);
-        doc.text(priorityLabel[action.priority], MARGIN + 10, y + 5, { align: 'center' });
+        doc.text(priorityLabel[action.priority], MARGIN + 14, y + 5.2, { align: 'center' });
 
+        // Carer name
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.text(action.carerName, MARGIN + 26, y + 5.5);
+
+        // Section — right aligned
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100, 116, 139);
+        const sectionText = `S${action.sectionNumber}: ${action.sectionName}`;
+        doc.text(sectionText, PAGE_W - MARGIN - 2, y + 5.5, { align: 'right' });
+
+        // Thin divider
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.2);
+        doc.line(MARGIN + 5, y + 8, PAGE_W - MARGIN - 2, y + 8);
+
+        // Gap text — full width, clearly below the header row
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(8);
-        doc.setTextColor(15, 23, 42);
-        doc.text(action.carerName, MARGIN + 22, y + 5.5);
+        doc.setTextColor(30, 41, 59);
+        doc.text(gapLines, MARGIN + 5, y + 12);
 
-        doc.setFontSize(7.5);
-        doc.setTextColor(71, 85, 105);
-        doc.text(`S${action.sectionNumber}: ${action.sectionName}`, MARGIN + 62, y + 5.5);
-
-        doc.setFontSize(8);
-        doc.setTextColor(15, 23, 42);
-        doc.text(gapText, MARGIN + 95, y + 5.5);
-
-        y += rowH;
+        y += rowH + 2;
       });
   }
 

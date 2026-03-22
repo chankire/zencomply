@@ -522,3 +522,47 @@ export function generateActionItems(carers: Carer[]): ActionItem[] {
     return priorityOrder[a.priority] - priorityOrder[b.priority];
   });
 }
+
+// ============================================================================
+// Plain-English compliance summary for senior management
+// ============================================================================
+
+export function getComplianceSummary(carer: Carer): { headline: string; detail: string } {
+  const tier = carer.hseTier;
+  const pct = carer.hsePercentage;
+  const gapSections = carer.sectionScores.filter(s => s.percentage < 100 && !s.questionResults.every(q => q.notApplicable));
+  const topGaps = gapSections.slice(0, 3).map(s => s.sectionName);
+  const expiredDocs = carer.documents.filter(d => d.status === 'expired');
+  const missingCount = carer.sectionScores.reduce((n, s) => n + s.questionResults.filter(q => !q.compliant && !q.notApplicable).length, 0);
+
+  if (tier === 'green') {
+    return {
+      headline: 'Fully Compliant — Audit Ready',
+      detail: `All 10 HSE audit sections are fully documented and current. ${carer.documents.length} documents on file. This carer would pass an HSE inspection today with no findings.`,
+    };
+  }
+  if (tier === 'yellow') {
+    return {
+      headline: 'Substantially Compliant — Minor Gaps',
+      detail: `${pct}% compliant across 10 sections. ${missingCount} item${missingCount !== 1 ? 's' : ''} outstanding — likely minor documents or near-expiry certs. Gaps in: ${topGaps.join(', ')}. Would likely receive a minor finding on inspection; easily remediated.`,
+    };
+  }
+  if (tier === 'orange') {
+    const expiredText = expiredDocs.length > 0 ? ` ${expiredDocs.length} document${expiredDocs.length !== 1 ? 's' : ''} already expired.` : '';
+    return {
+      headline: 'Partially Compliant — Action Required',
+      detail: `${pct}% compliant. ${missingCount} items outstanding across ${gapSections.length} section${gapSections.length !== 1 ? 's' : ''}, including ${topGaps.join(', ')}.${expiredText} HSE inspection would result in a formal finding. Remediation needed before next audit.`,
+    };
+  }
+  if (tier === 'purple') {
+    return {
+      headline: 'Non-Compliant — Significant Risk',
+      detail: `${pct}% compliant. ${missingCount} items outstanding across ${gapSections.length} sections. Gaps in critical areas: ${topGaps.join(', ')}. An HSE inspection would result in multiple findings and potential conditions on service delivery. Immediate management attention required.`,
+    };
+  }
+  // black
+  return {
+    headline: 'Critically Non-Compliant — Immediate Action',
+    detail: `${pct}% compliant. Insufficient documentation across most HSE audit sections — only ${carer.documents.length} document${carer.documents.length !== 1 ? 's' : ''} on file. This carer should not be active on HSE-funded care packages until brought into compliance. This would result in a critical finding on any inspection.`,
+  };
+}

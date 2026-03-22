@@ -1,16 +1,38 @@
 'use client';
 
-import { Carer } from '@/types';
+import { useState } from 'react';
+import { Carer, ExtractedDocument } from '@/types';
 import { HSESectionCard } from './HSESectionCard';
 import { HSETierBadge } from './HSETierBadge';
-import { getHSETierColor } from '@/lib/compliance-rules';
-import { AlertTriangle } from 'lucide-react';
+import { getHSETierColor, getComplianceSummary } from '@/lib/compliance-rules';
+import { getStoredFile } from '@/lib/file-store';
+import { AlertTriangle, Download, Eye, FileText, X, Info } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 interface CarerComplianceViewProps {
   carer: Carer;
 }
 
 export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
+  const [previewDoc, setPreviewDoc] = useState<{ doc: ExtractedDocument; dataUrl: string; mimeType: string } | null>(null);
+  const summary = getComplianceSummary(carer);
+
+  const handlePreview = (doc: ExtractedDocument) => {
+    const stored = getStoredFile(doc.id);
+    if (stored) {
+      setPreviewDoc({ doc, dataUrl: stored.dataUrl, mimeType: stored.mimeType });
+    }
+  };
+
+  const handleDownload = (doc: ExtractedDocument) => {
+    const stored = getStoredFile(doc.id);
+    if (!stored) return;
+    const a = document.createElement('a');
+    a.href = stored.dataUrl;
+    a.download = stored.fileName;
+    a.click();
+  };
+
   return (
     <div className="space-y-4">
       {/* Overall score header */}
@@ -20,9 +42,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
             <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
               <path
                 d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                fill="none"
-                stroke="#e5e7eb"
-                strokeWidth="3.5"
+                fill="none" stroke="#e5e7eb" strokeWidth="3.5"
               />
               <path
                 d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
@@ -42,7 +62,6 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
             <HSETierBadge tier={carer.hseTier} size="sm" />
           </div>
         </div>
-
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
             <p className="text-lg font-bold text-slate-900">{carer.documents.length}</p>
@@ -59,6 +78,34 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
               {carer.sectionScores.filter(s => s.tier !== 'green' && s.percentage < 100).length}
             </p>
             <p className="text-xs text-slate-500">Gaps</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Senior management summary */}
+      <div className={cn(
+        'rounded-xl border p-4',
+        carer.hseTier === 'green'  ? 'bg-green-50 border-green-200' :
+        carer.hseTier === 'yellow' ? 'bg-yellow-50 border-yellow-200' :
+        carer.hseTier === 'orange' ? 'bg-orange-50 border-orange-200' :
+        carer.hseTier === 'purple' ? 'bg-purple-50 border-purple-200' :
+        'bg-slate-900 border-slate-700'
+      )}>
+        <div className="flex items-start gap-3">
+          <Info className={cn('w-4 h-4 mt-0.5 flex-shrink-0',
+            carer.hseTier === 'black' ? 'text-slate-300' : 'text-slate-600'
+          )} />
+          <div>
+            <p className={cn('text-sm font-semibold mb-0.5',
+              carer.hseTier === 'black' ? 'text-white' : 'text-slate-800'
+            )}>
+              {summary.headline}
+            </p>
+            <p className={cn('text-xs leading-relaxed',
+              carer.hseTier === 'black' ? 'text-slate-300' : 'text-slate-600'
+            )}>
+              {summary.detail}
+            </p>
           </div>
         </div>
       </div>
@@ -82,7 +129,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
         )}
       </div>
 
-      {/* Fraud / authenticity warnings — only shown when AI flagged high risk */}
+      {/* Fraud / authenticity warnings */}
       {carer.documents.some(d => d.fraudRiskLevel === 'high') && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
           <div className="flex items-start gap-3">
@@ -90,24 +137,85 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
             <div>
               <p className="text-sm font-semibold text-amber-800 mb-1">Document Review Required</p>
               <p className="text-xs text-amber-700 mb-2">
-                The AI flagged the following documents for manual review. This does not confirm fraud — please verify the originals directly with the issuing body.
+                The AI flagged the following documents for manual review. Please verify the originals with the issuing body before relying on them for audit purposes.
               </p>
               <ul className="space-y-1">
-                {carer.documents
-                  .filter(d => d.fraudRiskLevel === 'high')
-                  .map(d => (
-                    <li key={d.id} className="text-xs text-amber-800 flex items-start gap-1.5">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1 flex-shrink-0" />
-                      <span>
-                        <span className="font-medium">{d.documentTypeDisplay}</span>
-                        {d.fraudRiskFlags && d.fraudRiskFlags.length > 0 && (
-                          <span className="text-amber-600"> — {d.fraudRiskFlags.join('; ')}</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
+                {carer.documents.filter(d => d.fraudRiskLevel === 'high').map(d => (
+                  <li key={d.id} className="text-xs text-amber-800 flex items-start gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1 flex-shrink-0" />
+                    <span>
+                      <span className="font-medium">{d.documentTypeDisplay}</span>
+                      {d.fraudRiskFlags && d.fraudRiskFlags.length > 0 && (
+                        <span className="text-amber-600"> — {d.fraudRiskFlags.join('; ')}</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
               </ul>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Documents on file */}
+      {carer.documents.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold text-slate-700 mb-2">Documents on File</h4>
+          <div className="space-y-1.5">
+            {carer.documents.map(doc => {
+              const hasFile = getStoredFile(doc.id) !== null;
+              const isExpired = doc.status === 'expired';
+              const isExpiring = doc.status === 'expiring_soon';
+              return (
+                <div key={doc.id} className={cn(
+                  'flex items-center gap-3 px-3 py-2.5 rounded-lg border text-sm',
+                  isExpired   ? 'bg-red-50 border-red-100'    :
+                  isExpiring  ? 'bg-amber-50 border-amber-100' :
+                  'bg-white border-slate-100'
+                )}>
+                  <FileText className={cn('w-4 h-4 flex-shrink-0',
+                    isExpired  ? 'text-red-400'   :
+                    isExpiring ? 'text-amber-400' :
+                    'text-slate-400'
+                  )} />
+                  <div className="flex-1 min-w-0">
+                    <span className="font-medium text-slate-800">{doc.documentTypeDisplay}</span>
+                    {doc.expiryDate && (
+                      <span className={cn('ml-2 text-xs',
+                        isExpired  ? 'text-red-600 font-semibold'  :
+                        isExpiring ? 'text-amber-600 font-semibold' :
+                        'text-slate-400'
+                      )}>
+                        {isExpired ? 'Expired' : isExpiring ? 'Expiring soon' : 'Expires'} {new Date(doc.expiryDate).toLocaleDateString('en-IE')}
+                      </span>
+                    )}
+                    {!doc.expiryDate && doc.issueDate && (
+                      <span className="ml-2 text-xs text-slate-400">
+                        Issued {new Date(doc.issueDate).toLocaleDateString('en-IE')}
+                      </span>
+                    )}
+                  </div>
+                  {hasFile && (
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => handlePreview(doc)}
+                        className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        title="Preview document"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDownload(doc)}
+                        className="p-1.5 rounded-md text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        title="Download document"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
@@ -122,6 +230,65 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
           />
         ))}
       </div>
+
+      {/* Document preview modal */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="relative bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b">
+              <div>
+                <p className="font-semibold text-slate-900">{previewDoc.doc.documentTypeDisplay}</p>
+                <p className="text-xs text-slate-500 mt-0.5">{previewDoc.doc.fileName}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => handleDownload(previewDoc.doc)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  Download
+                </button>
+                <button
+                  onClick={() => setPreviewDoc(null)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Preview content */}
+            <div className="flex-1 overflow-auto p-4">
+              {previewDoc.mimeType.startsWith('image/') ? (
+                <img
+                  src={previewDoc.dataUrl}
+                  alt={previewDoc.doc.documentTypeDisplay}
+                  className="max-w-full h-auto rounded-lg mx-auto block"
+                />
+              ) : previewDoc.mimeType === 'application/pdf' ? (
+                <iframe
+                  src={previewDoc.dataUrl}
+                  className="w-full h-[65vh] rounded-lg border"
+                  title={previewDoc.doc.documentTypeDisplay}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+                  <FileText className="w-12 h-12 mb-3 text-slate-300" />
+                  <p className="font-medium">Preview not available for this file type</p>
+                  <p className="text-sm mt-1">Use the download button to view this document</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -64,7 +64,7 @@ export function ExportButton({ carers, organizationName = 'ZenComplyAI', disable
           <span>Export</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56 bg-white border shadow-lg">
         <DropdownMenuItem onClick={() => handleExport('hse-pdf')} className="gap-2">
           <Shield className="w-4 h-4 text-emerald-600" />
           <span>HSE Audit Report (PDF)</span>
