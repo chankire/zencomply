@@ -11,6 +11,46 @@ interface DropZoneProps {
 }
 
 const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'];
+const MAX_IMAGE_DIMENSION = 1600; // px — keeps Claude quality while reducing payload
+const IMAGE_QUALITY = 0.85;
+
+async function compressImage(file: File): Promise<File> {
+  return new Promise((resolve) => {
+    const img = new window.Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width <= MAX_IMAGE_DIMENSION && height <= MAX_IMAGE_DIMENSION) {
+        resolve(file); // already small enough
+        return;
+      }
+      if (width > height) {
+        height = Math.round((height * MAX_IMAGE_DIMENSION) / width);
+        width = MAX_IMAGE_DIMENSION;
+      } else {
+        width = Math.round((width * MAX_IMAGE_DIMENSION) / height);
+        height = MAX_IMAGE_DIMENSION;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { resolve(file); return; }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) { resolve(file); return; }
+          resolve(new File([blob], file.name, { type: 'image/jpeg' }));
+        },
+        'image/jpeg',
+        IMAGE_QUALITY
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
 
 export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: DropZoneProps) {
   const [isDragActive, setIsDragActive] = useState(false);
@@ -54,33 +94,31 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
     }
   }, [disabled]);
 
+  const processAndSend = useCallback(async (files: File[]) => {
+    const validFiles = validateFiles(files);
+    if (validFiles.length === 0) return;
+    const processed = await Promise.all(
+      validFiles.map(f => {
+        const ext = f.name.split('.').pop()?.toLowerCase();
+        return (ext === 'png' || ext === 'jpg' || ext === 'jpeg') ? compressImage(f) : Promise.resolve(f);
+      })
+    );
+    onFilesSelected(processed);
+  }, [validateFiles, onFilesSelected]);
+
   const handleDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragActive(false);
-
     if (disabled) return;
-
-    const files = Array.from(e.dataTransfer.files);
-    const validFiles = validateFiles(files);
-
-    if (validFiles.length > 0) {
-      onFilesSelected(validFiles);
-    }
-  }, [disabled, onFilesSelected, validateFiles]);
+    processAndSend(Array.from(e.dataTransfer.files));
+  }, [disabled, processAndSend]);
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (disabled || !e.target.files) return;
-
-    const files = Array.from(e.target.files);
-    const validFiles = validateFiles(files);
-
-    if (validFiles.length > 0) {
-      onFilesSelected(validFiles);
-    }
-
+    processAndSend(Array.from(e.target.files));
     e.target.value = '';
-  }, [disabled, onFilesSelected, validateFiles]);
+  }, [disabled, processAndSend]);
 
   return (
     <div className="w-full">

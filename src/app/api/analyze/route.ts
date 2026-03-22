@@ -67,25 +67,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ document });
     }
 
-    // Text-based documents (PDF, DOCX)
-    let textContent: string;
-
     if (extension === 'docx') {
       const buffer = Buffer.from(arrayBuffer);
       const result = await mammoth.extractRawText({ buffer });
-      textContent = result.value;
-    } else {
-      // PDF: use Claude's native document API (best quality, handles text + scanned PDFs)
-      const base64 = Buffer.from(arrayBuffer).toString('base64');
-      const extracted = await analyzeDocumentPDF(base64, fileName);
-      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      const textContent = result.value || `[Document: ${fileName}]`;
+      const extracted = await analyzeDocumentText(textContent, fileName);
+      const document = createExtractedDocument(extracted, fileName, 'docx');
       return NextResponse.json({ document });
     }
 
-    const extracted = await analyzeDocumentText(textContent, fileName);
-    const document = createExtractedDocument(extracted, fileName, extension as 'pdf' | 'docx');
-
-    return NextResponse.json({ document });
+    // PDF: try Claude native document API first, fall back to text extraction
+    const base64 = Buffer.from(arrayBuffer).toString('base64');
+    try {
+      const extracted = await analyzeDocumentPDF(base64, fileName);
+      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      return NextResponse.json({ document });
+    } catch (pdfError) {
+      // Claude rejected the PDF (e.g. corrupted/redacted) — fall back to filename-based classification
+      console.warn(`Claude PDF API failed for ${fileName}, falling back to filename classification:`, pdfError);
+      const textContent = `[Document: ${fileName}] - PDF structure could not be read (may be redacted or password-protected). Please classify based on filename.`;
+      const extracted = await analyzeDocumentText(textContent, fileName);
+      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      return NextResponse.json({ document });
+    }
   } catch (error) {
     console.error('Document analysis error:', error);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
