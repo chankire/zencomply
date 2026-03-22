@@ -7,17 +7,17 @@
 
 // Demo credentials - in production these would be in a secure database
 const DEMO_CREDENTIALS = {
-  email: 'demo@rightathome.ie',
-  password: 'RightAtHome2025',
+  email: 'admin@zencomplyai.com',
+  password: 'ZenComply2025',
   user: {
-    name: 'Right at Home Admin',
-    email: 'demo@rightathome.ie',
+    name: 'ZenComplyAI Admin',
+    email: 'admin@zencomplyai.com',
     role: 'admin',
-    organization: 'Right at Home Ireland',
+    organization: 'ZenComplyAI',
   },
 };
 
-const AUTH_SESSION_KEY = 'rightathome_demo_session';
+const AUTH_SESSION_KEY = 'zencomplyai_demo_session';
 
 export interface DemoUser {
   name: string;

@@ -115,15 +115,29 @@ Respond in JSON format ONLY (no markdown, no explanation, just raw JSON):
   "courseName": "string or null",
   "issuingOrganization": "string or null",
   "additionalNotes": "string or null",
-  "confidence": 0.0-1.0
+  "confidence": 0.0-1.0,
+  "fraudRiskLevel": "none or high",
+  "fraudRiskFlags": []
 }
+
+DOCUMENT AUTHENTICITY:
+Briefly assess if this document shows glaringly obvious signs of tampering or fraud:
+- Fonts or formatting clearly inconsistent or mixed in suspicious ways
+- Impossible dates (expiry before issue date, or issue date more than 1 year in the future)
+- Issuing organisation name that clearly does not exist or is obviously misspelled
+- Certificate number format completely wrong for the claimed issuer type
+- Generic filler content with no specific personalisation
+
+Only use "high" fraudRiskLevel if you are highly certain — multiple clear indicators required. When in doubt use "none". False positives are very harmful. Most documents should be "none".
 
 IMPORTANT:
 - Be precise with dates, converting any format to YYYY-MM-DD
 - For Irish Garda Vetting, re-vetting is typically required every 3 years
 - For training certs without explicit expiry, calculate from issue date using standard validity periods
 - If a field is not visible or unclear, use null
-- Include confidence score based on document clarity and your certainty`;
+- Include confidence score based on document clarity and your certainty
+- fraudRiskLevel: "none" for normal documents, "high" only for glaringly obvious fraud
+- fraudRiskFlags: empty array normally, specific observations only if fraudRiskLevel is "high"`;
 
 function parseClaudeResponse(text: string): Record<string, unknown> {
   // Strip markdown code fences if present
@@ -146,6 +160,8 @@ function buildExtractedFields(extracted: Record<string, unknown>) {
     additionalNotes: (extracted.additionalNotes as string | null) || null,
     rawExtraction: extracted,
     confidence: (extracted.confidence as number) || 0.8,
+    fraudRiskLevel: ((extracted.fraudRiskLevel as string) === 'high' ? 'high' : 'none') as 'none' | 'high',
+    fraudRiskFlags: Array.isArray(extracted.fraudRiskFlags) ? (extracted.fraudRiskFlags as string[]) : [],
   };
 }
 

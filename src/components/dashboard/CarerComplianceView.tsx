@@ -4,6 +4,7 @@ import { Carer } from '@/types';
 import { HSESectionCard } from './HSESectionCard';
 import { HSETierBadge } from './HSETierBadge';
 import { getHSETierColor } from '@/lib/compliance-rules';
+import { AlertTriangle } from 'lucide-react';
 
 interface CarerComplianceViewProps {
   carer: Carer;
@@ -80,6 +81,36 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
           <span className="px-2 py-1 text-xs font-medium bg-pink-50 text-pink-700 rounded-full">Childcare</span>
         )}
       </div>
+
+      {/* Fraud / authenticity warnings — only shown when AI flagged high risk */}
+      {carer.documents.some(d => d.fraudRiskLevel === 'high') && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-amber-800 mb-1">Document Review Required</p>
+              <p className="text-xs text-amber-700 mb-2">
+                The AI flagged the following documents for manual review. This does not confirm fraud — please verify the originals directly with the issuing body.
+              </p>
+              <ul className="space-y-1">
+                {carer.documents
+                  .filter(d => d.fraudRiskLevel === 'high')
+                  .map(d => (
+                    <li key={d.id} className="text-xs text-amber-800 flex items-start gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 mt-1 flex-shrink-0" />
+                      <span>
+                        <span className="font-medium">{d.documentTypeDisplay}</span>
+                        {d.fraudRiskFlags && d.fraudRiskFlags.length > 0 && (
+                          <span className="text-amber-600"> — {d.fraudRiskFlags.join('; ')}</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 10 sections */}
       <div className="space-y-2">

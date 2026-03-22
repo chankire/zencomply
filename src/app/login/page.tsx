@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Home, Shield, Lock, Mail, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Shield, Lock, Mail, Eye, EyeOff, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { demoLogin, isAuthenticated, getDemoCredentials } from '@/lib/demo-auth';
@@ -74,12 +74,12 @@ export default function LoginPage() {
         >
           {/* Logo */}
           <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 shadow-xl shadow-blue-500/40 mb-4">
-            <Home className="w-8 h-8 sm:w-10 sm:h-10 text-white" />
+            <span className="text-white font-bold text-2xl sm:text-3xl tracking-tight">ZC</span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold text-white mb-1 tracking-tight">Right at Home</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mb-1 tracking-tight">ZenComplyAI</h1>
           <p className="text-blue-200/90 text-sm font-medium">
-            Compliance Portal
+            HSE Compliance Platform
           </p>
         </motion.div>
 
@@ -242,9 +242,9 @@ export default function LoginPage() {
           </div>
         </motion.div>
 
-        {/* Powered by - Outside card */}
-        <div className="mt-6 text-center text-blue-200/50 text-xs">
-          Powered by <span className="font-semibold text-blue-200/70">AuditReady</span>
+        {/* Version tag */}
+        <div className="mt-6 text-center text-blue-200/40 text-xs">
+          HSE Audit Tool V3.5 · 10 Sections · 5-Tier Scoring
         </div>
       </motion.div>
     </div>

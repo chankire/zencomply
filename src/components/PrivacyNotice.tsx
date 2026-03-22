@@ -43,7 +43,7 @@ export function PrivacyNotice() {
   const handleDecline = () => {
     // User declined - they cannot use the application
     alert(
-      'AuditReady requires your consent to process your data in order to function. ' +
+      'ZenComplyAI requires your consent to process your data in order to function. ' +
       'Without this consent, we cannot provide the compliance checking service.'
     );
   };
@@ -67,7 +67,7 @@ export function PrivacyNotice() {
               <div className="flex-1">
                 <h3 className="font-semibold text-lg mb-2">Privacy Notice - Your Data Rights</h3>
                 <p className="text-sm text-slate-300 mb-3">
-                  AuditReady processes sensitive healthcare compliance data on your device.
+                  ZenComplyAI processes sensitive healthcare compliance data on your device.
                   We use client-side encryption and third-party AI (Anthropic Claude) for document analysis.
                   Your data is stored locally in your browser and processed securely.
                 </p>
@@ -115,7 +115,7 @@ export function PrivacyNotice() {
               Privacy Notice & Data Protection
             </DialogTitle>
             <DialogDescription>
-              Information about how AuditReady processes your data under GDPR and Irish Data Protection Act 2018
+              Information about how ZenComplyAI processes your data under GDPR and Irish Data Protection Act 2018
             </DialogDescription>
           </DialogHeader>
 

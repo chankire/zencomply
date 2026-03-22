@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { UploadProgress, ExtractedDocument } from '@/types';
 import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
-import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap } from 'lucide-react';
+import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 
 export default function UploadPage() {
@@ -21,13 +21,15 @@ export default function UploadPage() {
   const [isLoadingDemo, setIsLoadingDemo] = useState(false);
   const [processedCount, setProcessedCount] = useState(0);
   const [hasExistingData, setHasExistingData] = useState(false);
+  const [showDemoWarning, setShowDemoWarning] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
 
   // Check for existing data on mount
   useEffect(() => {
     hasDemoData().then(setHasExistingData);
   }, []);
 
-  const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
+  const processFiles = useCallback(async (selectedFiles: File[]) => {
     // Create upload progress entries
     const newFiles: UploadProgress[] = selectedFiles.map(file => ({
       fileId: `${Date.now()}_${globalThis.crypto.randomUUID().substring(0, 8)}`,
@@ -120,6 +122,29 @@ export default function UploadPage() {
     setIsProcessing(false);
   }, []);
 
+  const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
+    if (hasExistingData) {
+      setPendingFiles(selectedFiles);
+      setShowDemoWarning(true);
+    } else {
+      await processFiles(selectedFiles);
+    }
+  }, [hasExistingData, processFiles]);
+
+  const handleReplaceAndUpload = useCallback(async () => {
+    setShowDemoWarning(false);
+    await clearStorage();
+    setHasExistingData(false);
+    await processFiles(pendingFiles);
+    setPendingFiles([]);
+  }, [pendingFiles, processFiles]);
+
+  const handleAddAlongside = useCallback(async () => {
+    setShowDemoWarning(false);
+    await processFiles(pendingFiles);
+    setPendingFiles([]);
+  }, [pendingFiles, processFiles]);
+
   const handleRemoveFile = useCallback((fileId: string) => {
     setFiles(prev => prev.filter(f => f.fileId !== fileId));
   }, []);
@@ -154,6 +179,40 @@ export default function UploadPage() {
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
       <Header />
 
+      {/* Demo data warning dialog */}
+      {showDemoWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6"
+          >
+            <div className="flex items-start gap-4 mb-5">
+              <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+                <AlertCircle className="w-5 h-5 text-amber-600" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-1">Demo data is loaded</h3>
+                <p className="text-sm text-gray-600">
+                  There is existing data in the system. Would you like to replace it with your real documents, or add alongside the existing data?
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Button onClick={handleReplaceAndUpload} className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+                Replace with real documents
+              </Button>
+              <Button variant="outline" onClick={handleAddAlongside} className="w-full">
+                Add alongside existing data
+              </Button>
+              <Button variant="ghost" onClick={() => { setShowDemoWarning(false); setPendingFiles([]); }} className="w-full text-gray-500">
+                Cancel
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Hero section */}
         <motion.div
@@ -173,7 +232,7 @@ export default function UploadPage() {
           </motion.div>
 
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-6 tracking-tight">
-            Carer Compliance
+            HSE Compliance
             <br />
             <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">
               Made Simple
@@ -181,7 +240,7 @@ export default function UploadPage() {
           </h1>
 
           <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Upload your carer documents and let AI instantly verify HSE compliance.
+            Upload carer documents and let AI instantly verify HSE compliance.
             <br />
             <span className="text-blue-600 font-semibold">From 45 minutes to 5 minutes per carer audit.</span>
           </p>

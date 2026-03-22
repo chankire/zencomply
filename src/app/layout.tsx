@@ -10,13 +10,13 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Right at Home - Compliance Portal",
-  description: "AI-powered compliance management for Right at Home Ireland. HSE Audit Tool V3.5 ready with automated document analysis and audit preparation.",
-  keywords: ["HSE", "compliance", "healthcare", "Ireland", "Right at Home", "home care", "carers", "audit tool"],
+  title: "ZenComplyAI — HSE Compliance Platform",
+  description: "AI-powered compliance management for Irish home care providers. HSE Audit Tool V3.5 — 10 sections, 50+ questions, 5-tier scoring. Reduce carer audit time by 97%.",
+  keywords: ["HSE", "compliance", "healthcare", "Ireland", "home care", "carers", "audit tool", "ZenComplyAI"],
   authors: [{ name: "ZenComplyAI" }],
   openGraph: {
-    title: "Right at Home - Compliance Portal",
-    description: "AI-powered compliance management for Right at Home Ireland. HSE Audit Tool V3.5 ready.",
+    title: "ZenComplyAI — HSE Compliance Platform",
+    description: "AI-powered HSE compliance for Irish home care. Cut audit time from 45 minutes to 5 minutes per carer.",
     type: "website",
   },
 };

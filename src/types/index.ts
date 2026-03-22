@@ -182,6 +182,10 @@ export interface ExtractedDocument {
   // Raw extraction data for audit trail
   rawExtraction: Record<string, unknown>;
   confidence: number;
+
+  // Document authenticity flags (only populated when obviously suspicious)
+  fraudRiskLevel?: 'none' | 'high';
+  fraudRiskFlags?: string[];
 }
 
 export interface Carer {

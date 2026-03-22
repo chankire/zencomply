@@ -19,7 +19,7 @@ interface ExportButtonProps {
   disabled?: boolean;
 }
 
-export function ExportButton({ carers, organizationName = 'Right at Home Ireland', disabled }: ExportButtonProps) {
+export function ExportButton({ carers, organizationName = 'ZenComplyAI', disabled }: ExportButtonProps) {
   const [isExporting, setIsExporting] = useState(false);
 
   const handleExport = async (format: 'hse-pdf' | 'hse-excel' | 'excel' | 'pdf') => {
