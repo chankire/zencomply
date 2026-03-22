@@ -2,7 +2,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import { DocumentType, ExtractedDocument } from '@/types';
 import { calculateDocumentStatus, getComplianceRule } from './compliance-rules';
 
-const anthropic = new Anthropic();
+// Fail fast with a clear message if key is missing
+if (!process.env.ANTHROPIC_API_KEY) {
+  console.error('ANTHROPIC_API_KEY environment variable is not set');
+}
+
+const anthropic = new Anthropic({
+  apiKey: process.env.ANTHROPIC_API_KEY,
+});
 
 // Data minimization: Limit text sent to Claude API (GDPR compliance)
 const MAX_TEXT_LENGTH = 4000;
@@ -52,7 +59,7 @@ SECTION 6 — Insurance:
 SECTION 7 — Vehicle & Driving:
 - driving_licence: Driving licence, Ceadúnas Tiomána, driver's license, full Irish licence
 - car_insurance: Motor insurance, car insurance certificate, certificate of insurance
-- car_tax: Motor tax disc, car tax, vehicle tax
+- car_tax: Motor tax disc, car tax, vehicle tax, road tax
 - nct_cert: NCT certificate, National Car Test, vehicle roadworthiness
 
 SECTION 8 — Supervision:
@@ -76,6 +83,8 @@ SECTION 10 — Ongoing:
 IRISH-SPECIFIC RECOGNITION HINTS:
 - "National Vetting Bureau" or "An Garda Síochána" → garda_vetting
 - "Ceadúnas Tiomána" → driving_licence
+- "Road Tax" or "Motor Tax" → car_tax
+- "GNIB" card or stamp → identity_document or police_clearance
 - HSELand certificates → check course name (could be children_first, safeguarding, infection_control, etc.)
 - "QQI" or "FETAC" or "5M4339" → qqi_cert
 - "NMBI" → nursing_degree or professional_registration
@@ -83,6 +92,7 @@ IRISH-SPECIFIC RECOGNITION HINTS:
 - "Tusla" → children_first
 - "Safeguarding Ireland" → safeguarding
 - National Safety Training Centre → manual_handling
+- "Fit for work" or "Fit for duty" → medical_fitness_cert
 
 EXTRACTION REQUIREMENTS:
 1. Person Name: Full name of the certificate holder (the carer/employee)
@@ -94,7 +104,7 @@ EXTRACTION REQUIREMENTS:
 7. Issuing Organization: Name of the body that issued the document
 8. Additional Notes: Any other relevant compliance information
 
-Respond in JSON format ONLY:
+Respond in JSON format ONLY (no markdown, no explanation, just raw JSON):
 {
   "personName": "string",
   "documentType": "string (one of the type keys above)",
@@ -115,254 +125,178 @@ IMPORTANT:
 - If a field is not visible or unclear, use null
 - Include confidence score based on document clarity and your certainty`;
 
+function parseClaudeResponse(text: string): Record<string, unknown> {
+  // Strip markdown code fences if present
+  const cleaned = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+  const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error('Could not extract JSON from Claude response');
+  return JSON.parse(jsonMatch[0]);
+}
+
+function buildExtractedFields(extracted: Record<string, unknown>) {
+  return {
+    documentType: mapDocumentType(extracted.documentType as string),
+    documentTypeDisplay: (extracted.documentTypeDisplay as string) || (extracted.documentType as string),
+    personName: (extracted.personName as string) || 'Unknown',
+    issueDate: (extracted.issueDate as string | null) || null,
+    expiryDate: (extracted.expiryDate as string | null) || null,
+    certificateNumber: (extracted.certificateNumber as string | null) || null,
+    courseName: (extracted.courseName as string | null) || null,
+    issuingOrganization: (extracted.issuingOrganization as string | null) || null,
+    additionalNotes: (extracted.additionalNotes as string | null) || null,
+    rawExtraction: extracted,
+    confidence: (extracted.confidence as number) || 0.8,
+  };
+}
+
 /**
- * Analyze a document using Claude's vision capability (images + PDF pages)
+ * Analyze an image using Claude's vision capability (PNG/JPG)
  */
 export async function analyzeDocument(
   base64Content: string,
   fileName: string,
   mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
-  try {
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514' as const,
-      max_tokens: 1024,
-      messages: [
-        {
-          role: 'user',
-          content: [
-            {
-              type: 'image',
-              source: {
-                type: 'base64',
-                media_type: mimeType,
-                data: base64Content,
-              },
-            },
-            {
-              type: 'text',
-              text: `${EXTRACTION_PROMPT}\n\nFile name for context: ${fileName}`,
-            },
-          ],
-        },
-      ],
-    });
+  const response = await anthropic.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1024,
+    messages: [
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'image',
+            source: { type: 'base64', media_type: mimeType, data: base64Content },
+          },
+          {
+            type: 'text',
+            text: `${EXTRACTION_PROMPT}\n\nFile name for context: ${fileName}`,
+          },
+        ],
+      },
+    ],
+  });
 
-    const textContent = response.content.find(block => block.type === 'text');
-    if (!textContent || textContent.type !== 'text') {
-      throw new Error('No text response from Claude');
-    }
+  const textContent = response.content.find(block => block.type === 'text');
+  if (!textContent || textContent.type !== 'text') throw new Error('No text response from Claude');
 
-    const jsonMatch = textContent.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error('Could not extract JSON from response');
-    }
-
-    const extracted = JSON.parse(jsonMatch[0]);
-
-    return {
-      documentType: mapDocumentType(extracted.documentType),
-      documentTypeDisplay: extracted.documentTypeDisplay || extracted.documentType,
-      personName: extracted.personName || 'Unknown',
-      issueDate: extracted.issueDate,
-      expiryDate: extracted.expiryDate,
-      certificateNumber: extracted.certificateNumber,
-      courseName: extracted.courseName,
-      issuingOrganization: extracted.issuingOrganization,
-      additionalNotes: extracted.additionalNotes,
-      rawExtraction: extracted,
-      confidence: extracted.confidence || 0.8,
-    };
-  } catch (error) {
-    console.error('Claude analysis error:', error);
-    throw error;
-  }
+  const extracted = parseClaudeResponse(textContent.text);
+  return buildExtractedFields(extracted);
 }
 
 /**
- * Analyze text content (for DOCX documents converted to text)
+ * Analyze a PDF using Claude's native document API (best quality for PDFs)
+ */
+export async function analyzeDocumentPDF(
+  base64Content: string,
+  fileName: string
+): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const content: any[] = [
+    {
+      type: 'document',
+      source: {
+        type: 'base64',
+        media_type: 'application/pdf',
+        data: base64Content,
+      },
+    },
+    {
+      type: 'text',
+      text: `${EXTRACTION_PROMPT}\n\nFile name for context: ${fileName}`,
+    },
+  ];
+
+  const response = await anthropic.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1024,
+    messages: [{ role: 'user', content }],
+  });
+
+  const textContent = response.content.find(block => block.type === 'text');
+  if (!textContent || textContent.type !== 'text') throw new Error('No text response from Claude');
+
+  const extracted = parseClaudeResponse(textContent.text);
+  return buildExtractedFields(extracted);
+}
+
+/**
+ * Analyze text content (for DOCX documents converted to text via mammoth)
  */
 export async function analyzeDocumentText(
   textContent: string,
   fileName: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
-  try {
-    let processedText = textContent;
-    if (textContent.length > MAX_TEXT_LENGTH) {
-      processedText = textContent.substring(0, MAX_TEXT_LENGTH);
-      console.warn(`Document text truncated from ${textContent.length} to ${MAX_TEXT_LENGTH} characters (data minimization)`);
-    }
-
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514' as const,
-      max_tokens: 1024,
-      messages: [
-        {
-          role: 'user',
-          content: `${EXTRACTION_PROMPT}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${processedText}`,
-        },
-      ],
-    });
-
-    const responseText = response.content.find(block => block.type === 'text');
-    if (!responseText || responseText.type !== 'text') {
-      throw new Error('No text response from Claude');
-    }
-
-    const jsonMatch = responseText.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      throw new Error('Could not extract JSON from response');
-    }
-
-    const extracted = JSON.parse(jsonMatch[0]);
-
-    return {
-      documentType: mapDocumentType(extracted.documentType),
-      documentTypeDisplay: extracted.documentTypeDisplay || extracted.documentType,
-      personName: extracted.personName || 'Unknown',
-      issueDate: extracted.issueDate,
-      expiryDate: extracted.expiryDate,
-      certificateNumber: extracted.certificateNumber,
-      courseName: extracted.courseName,
-      issuingOrganization: extracted.issuingOrganization,
-      additionalNotes: extracted.additionalNotes,
-      rawExtraction: extracted,
-      confidence: extracted.confidence || 0.8,
-    };
-  } catch (error) {
-    console.error('Claude analysis error:', error);
-    throw error;
+  let processedText = textContent;
+  if (textContent.length > MAX_TEXT_LENGTH) {
+    processedText = textContent.substring(0, MAX_TEXT_LENGTH);
   }
+
+  const response = await anthropic.messages.create({
+    model: 'claude-sonnet-4-20250514',
+    max_tokens: 1024,
+    messages: [
+      {
+        role: 'user',
+        content: `${EXTRACTION_PROMPT}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${processedText}`,
+      },
+    ],
+  });
+
+  const responseText = response.content.find(block => block.type === 'text');
+  if (!responseText || responseText.type !== 'text') throw new Error('No text response from Claude');
+
+  const extracted = parseClaudeResponse(responseText.text);
+  return buildExtractedFields(extracted);
 }
 
 /**
- * Map string to DocumentType enum — expanded for all 35+ types
+ * Map string to DocumentType enum
  */
 function mapDocumentType(type: string): DocumentType {
   const normalized = type?.toLowerCase().replace(/[^a-z_]/g, '') || 'other';
 
   const typeMap: Record<string, DocumentType> = {
-    // Section 1
-    cv_resume: 'cv_resume',
-    cvresume: 'cv_resume',
-    cv: 'cv_resume',
-    resume: 'cv_resume',
-    interview_record: 'interview_record',
-    interviewrecord: 'interview_record',
-    interview: 'interview_record',
-    reference_check: 'reference_check',
-    referencecheck: 'reference_check',
-    reference: 'reference_check',
-    job_description: 'job_description',
-    jobdescription: 'job_description',
-    employment_contract: 'employment_contract',
-    employmentcontract: 'employment_contract',
-    contract: 'employment_contract',
-    identity_document: 'identity_document',
-    identitydocument: 'identity_document',
-    passport: 'identity_document',
-    // Section 2
-    garda_vetting: 'garda_vetting',
-    gardavetting: 'garda_vetting',
-    vetting: 'garda_vetting',
-    police_clearance: 'police_clearance',
-    policeclearance: 'police_clearance',
-    dbs: 'police_clearance',
-    // Section 3
-    medical_fitness_cert: 'medical_fitness_cert',
-    medicalfitnesscert: 'medical_fitness_cert',
-    medicalfitness: 'medical_fitness_cert',
-    occupational_health_assessment: 'occupational_health_assessment',
-    occupationalhealthassessment: 'occupational_health_assessment',
-    // Section 4
-    qqi_cert: 'qqi_cert',
-    qqicert: 'qqi_cert',
-    qqi: 'qqi_cert',
-    fetac: 'qqi_cert',
-    equivalent_qualification: 'equivalent_qualification',
-    equivalentqualification: 'equivalent_qualification',
-    nursing_degree: 'nursing_degree',
-    nursingdegree: 'nursing_degree',
-    training_certificate: 'training_certificate',
-    trainingcertificate: 'training_certificate',
-    training: 'training_certificate',
-    training_plan: 'training_plan',
-    trainingplan: 'training_plan',
-    competency_assessment: 'competency_assessment',
-    competencyassessment: 'competency_assessment',
-    competency: 'competency_assessment',
-    // Section 5
-    manual_handling: 'manual_handling',
-    manualhandling: 'manual_handling',
-    peoplehandling: 'manual_handling',
+    cv_resume: 'cv_resume', cvresume: 'cv_resume', cv: 'cv_resume', resume: 'cv_resume',
+    interview_record: 'interview_record', interviewrecord: 'interview_record', interview: 'interview_record',
+    reference_check: 'reference_check', referencecheck: 'reference_check', reference: 'reference_check',
+    job_description: 'job_description', jobdescription: 'job_description',
+    employment_contract: 'employment_contract', employmentcontract: 'employment_contract', contract: 'employment_contract',
+    identity_document: 'identity_document', identitydocument: 'identity_document', passport: 'identity_document', gnib: 'identity_document',
+    garda_vetting: 'garda_vetting', gardavetting: 'garda_vetting', vetting: 'garda_vetting',
+    police_clearance: 'police_clearance', policeclearance: 'police_clearance', dbs: 'police_clearance',
+    medical_fitness_cert: 'medical_fitness_cert', medicalfitnesscert: 'medical_fitness_cert', medicalfitness: 'medical_fitness_cert', fitforwork: 'medical_fitness_cert',
+    occupational_health_assessment: 'occupational_health_assessment', occupationalhealthassessment: 'occupational_health_assessment',
+    qqi_cert: 'qqi_cert', qqicert: 'qqi_cert', qqi: 'qqi_cert', fetac: 'qqi_cert',
+    equivalent_qualification: 'equivalent_qualification', equivalentqualification: 'equivalent_qualification',
+    nursing_degree: 'nursing_degree', nursingdegree: 'nursing_degree',
+    training_certificate: 'training_certificate', trainingcertificate: 'training_certificate', training: 'training_certificate',
+    training_plan: 'training_plan', trainingplan: 'training_plan',
+    competency_assessment: 'competency_assessment', competencyassessment: 'competency_assessment', competency: 'competency_assessment',
+    manual_handling: 'manual_handling', manualhandling: 'manual_handling', peoplehandling: 'manual_handling',
     safeguarding: 'safeguarding',
-    children_first: 'children_first',
-    childrenfirst: 'children_first',
-    childprotection: 'children_first',
-    medication_management: 'medication_management',
-    medicationmanagement: 'medication_management',
-    medication: 'medication_management',
-    fire_safety: 'fire_safety',
-    firesafety: 'fire_safety',
-    fire: 'fire_safety',
-    first_aid: 'first_aid',
-    firstaid: 'first_aid',
-    cpr: 'first_aid',
-    infection_control: 'infection_control',
-    infectioncontrol: 'infection_control',
-    infection: 'infection_control',
-    dementia_care: 'dementia_care',
-    dementiacare: 'dementia_care',
-    dementia: 'dementia_care',
-    food_safety: 'food_safety',
-    foodsafety: 'food_safety',
-    haccp: 'food_safety',
-    // Section 6
+    children_first: 'children_first', childrenfirst: 'children_first', childprotection: 'children_first',
+    medication_management: 'medication_management', medicationmanagement: 'medication_management', medication: 'medication_management',
+    fire_safety: 'fire_safety', firesafety: 'fire_safety', fire: 'fire_safety',
+    first_aid: 'first_aid', firstaid: 'first_aid', cpr: 'first_aid',
+    infection_control: 'infection_control', infectioncontrol: 'infection_control', infection: 'infection_control',
+    dementia_care: 'dementia_care', dementiacare: 'dementia_care', dementia: 'dementia_care',
+    food_safety: 'food_safety', foodsafety: 'food_safety', haccp: 'food_safety',
     insurance: 'insurance',
-    professional_registration: 'professional_registration',
-    professionalregistration: 'professional_registration',
-    registration: 'professional_registration',
-    nmbi: 'professional_registration',
-    coru: 'professional_registration',
-    // Section 7
-    driving_licence: 'driving_licence',
-    drivinglicence: 'driving_licence',
-    driverslicense: 'driving_licence',
-    car_insurance: 'car_insurance',
-    carinsurance: 'car_insurance',
-    motorinsurance: 'car_insurance',
-    car_tax: 'car_tax',
-    cartax: 'car_tax',
-    motortax: 'car_tax',
-    nct_cert: 'nct_cert',
-    nctcert: 'nct_cert',
-    nct: 'nct_cert',
-    // Section 8
-    supervision_record: 'supervision_record',
-    supervisionrecord: 'supervision_record',
-    supervision: 'supervision_record',
-    performance_review: 'performance_review',
-    performancereview: 'performance_review',
-    appraisal: 'performance_review',
-    probation_review: 'probation_review',
-    probationreview: 'probation_review',
-    probation: 'probation_review',
-    // Section 9
-    policy_acknowledgement: 'policy_acknowledgement',
-    policyacknowledgement: 'policy_acknowledgement',
-    code_of_conduct: 'code_of_conduct',
-    codeofconduct: 'code_of_conduct',
-    confidentiality_agreement: 'confidentiality_agreement',
-    confidentialityagreement: 'confidentiality_agreement',
-    nda: 'confidentiality_agreement',
-    // Section 10
-    cpd_record: 'cpd_record',
-    cpdrecord: 'cpd_record',
-    cpd: 'cpd_record',
-    incident_report: 'incident_report',
-    incidentreport: 'incident_report',
-    complaint_record: 'complaint_record',
-    complaintrecord: 'complaint_record',
+    driving_licence: 'driving_licence', drivinglicence: 'driving_licence', driverslicense: 'driving_licence',
+    car_insurance: 'car_insurance', carinsurance: 'car_insurance', motorinsurance: 'car_insurance',
+    car_tax: 'car_tax', cartax: 'car_tax', motortax: 'car_tax', roadtax: 'car_tax',
+    nct_cert: 'nct_cert', nctcert: 'nct_cert', nct: 'nct_cert',
+    supervision_record: 'supervision_record', supervisionrecord: 'supervision_record', supervision: 'supervision_record',
+    performance_review: 'performance_review', performancereview: 'performance_review', appraisal: 'performance_review',
+    probation_review: 'probation_review', probationreview: 'probation_review', probation: 'probation_review',
+    policy_acknowledgement: 'policy_acknowledgement', policyacknowledgement: 'policy_acknowledgement',
+    code_of_conduct: 'code_of_conduct', codeofconduct: 'code_of_conduct',
+    confidentiality_agreement: 'confidentiality_agreement', confidentialityagreement: 'confidentiality_agreement', nda: 'confidentiality_agreement',
+    cpd_record: 'cpd_record', cpdrecord: 'cpd_record', cpd: 'cpd_record',
+    incident_report: 'incident_report', incidentreport: 'incident_report',
+    complaint_record: 'complaint_record', complaintrecord: 'complaint_record',
+    professional_registration: 'professional_registration', professionalregistration: 'professional_registration', registration: 'professional_registration', nmbi: 'professional_registration', coru: 'professional_registration',
   };
 
   return typeMap[normalized] || 'other';

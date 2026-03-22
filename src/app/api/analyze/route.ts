@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { analyzeDocument, analyzeDocumentText, createExtractedDocument } from '@/lib/claude';
+import { analyzeDocument, analyzeDocumentPDF, analyzeDocumentText, createExtractedDocument } from '@/lib/claude';
 import mammoth from 'mammoth';
 
 export const runtime = 'nodejs';
@@ -75,24 +75,11 @@ export async function POST(request: NextRequest) {
       const result = await mammoth.extractRawText({ buffer });
       textContent = result.value;
     } else {
-      // PDF: try text extraction first, fall back to vision if too short
-      textContent = `[PDF Document: ${fileName}]`;
-
-      // If text is too short, try vision approach with base64
-      if (textContent.length < 50) {
-        const base64 = Buffer.from(arrayBuffer).toString('base64');
-        try {
-          const extracted = await analyzeDocument(base64, fileName, 'image/png');
-          const document = createExtractedDocument(extracted, fileName, 'pdf');
-          return NextResponse.json({ document });
-        } catch {
-          // Fall through to text analysis
-        }
-      }
-    }
-
-    if (!textContent.trim() || textContent.length < 20) {
-      textContent = `[Document: ${fileName}] - Limited text content available. Analyze based on filename patterns for compliance document detection.`;
+      // PDF: use Claude's native document API (best quality, handles text + scanned PDFs)
+      const base64 = Buffer.from(arrayBuffer).toString('base64');
+      const extracted = await analyzeDocumentPDF(base64, fileName);
+      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      return NextResponse.json({ document });
     }
 
     const extracted = await analyzeDocumentText(textContent, fileName);
