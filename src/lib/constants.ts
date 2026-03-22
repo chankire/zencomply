@@ -25,7 +25,7 @@ export const MAX_FILES_PER_UPLOAD = 50;
 /**
  * Valid file extensions for compliance documents
  */
-export const VALID_FILE_EXTENSIONS = ['pdf', 'docx'] as const;
+export const VALID_FILE_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'] as const;
 
 /**
  * Valid MIME types for compliance documents
@@ -33,6 +33,8 @@ export const VALID_FILE_EXTENSIONS = ['pdf', 'docx'] as const;
 export const VALID_MIME_TYPES = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/png',
+  'image/jpeg',
 ] as const;
 
 // =============================================================================

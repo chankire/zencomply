@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Upload, FileText, AlertCircle } from 'lucide-react';
+import { Upload, FileText, Image, AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DropZoneProps {
@@ -9,6 +9,8 @@ interface DropZoneProps {
   disabled?: boolean;
   maxFiles?: number;
 }
+
+const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'];
 
 export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: DropZoneProps) {
   const [isDragActive, setIsDragActive] = useState(false);
@@ -20,7 +22,7 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
 
     for (const file of files) {
       const extension = file.name.split('.').pop()?.toLowerCase();
-      if (extension === 'pdf' || extension === 'docx') {
+      if (extension && VALID_EXTENSIONS.includes(extension)) {
         validFiles.push(file);
       } else {
         invalidFiles.push(file.name);
@@ -77,7 +79,6 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
       onFilesSelected(validFiles);
     }
 
-    // Reset input
     e.target.value = '';
   }, [disabled, onFilesSelected, validateFiles]);
 
@@ -116,11 +117,11 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
           </div>
 
           <p className="mb-2 text-lg font-medium text-slate-700">
-            {isDragActive ? 'Drop files here' : 'Drop compliance documents here'}
+            {isDragActive ? 'Drop files here' : 'Drop carer documents here'}
           </p>
 
           <p className="text-sm text-slate-500 mb-4">
-            or click to browse from your computer
+            or click to browse — HSE audit documents, certs, IDs
           </p>
 
           <div className="flex items-center gap-3 text-xs text-slate-400">
@@ -133,6 +134,11 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
               <FileText className="w-4 h-4" />
               <span>DOCX</span>
             </div>
+            <span className="text-slate-300">|</span>
+            <div className="flex items-center gap-1.5">
+              <Image className="w-4 h-4" />
+              <span>PNG / JPG</span>
+            </div>
           </div>
         </div>
 
@@ -140,7 +146,7 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
           id="file-upload"
           type="file"
           className="hidden"
-          accept=".pdf,.docx"
+          accept=".pdf,.docx,.png,.jpg,.jpeg"
           multiple
           onChange={handleFileInput}
           disabled={disabled}

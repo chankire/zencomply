@@ -1,15 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Download, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
+import { Download, FileSpreadsheet, FileText, Loader2, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { exportToExcel, exportToPdf } from '@/lib/export';
+import { exportToExcel, exportToPdf, exportHSEAuditReport, exportHSEExcel } from '@/lib/export';
 import { Carer } from '@/types';
 
 interface ExportButtonProps {
@@ -18,19 +19,27 @@ interface ExportButtonProps {
   disabled?: boolean;
 }
 
-export function ExportButton({ carers, organizationName, disabled }: ExportButtonProps) {
+export function ExportButton({ carers, organizationName = 'Right at Home Ireland', disabled }: ExportButtonProps) {
   const [isExporting, setIsExporting] = useState(false);
 
-  const handleExport = async (format: 'excel' | 'pdf') => {
+  const handleExport = async (format: 'hse-pdf' | 'hse-excel' | 'excel' | 'pdf') => {
     setIsExporting(true);
     try {
-      // Small delay for UI feedback
       await new Promise(resolve => setTimeout(resolve, 300));
 
-      if (format === 'excel') {
-        exportToExcel(carers, organizationName);
-      } else {
-        exportToPdf(carers, organizationName);
+      switch (format) {
+        case 'hse-pdf':
+          exportHSEAuditReport(carers, organizationName);
+          break;
+        case 'hse-excel':
+          exportHSEExcel(carers, organizationName);
+          break;
+        case 'excel':
+          exportToExcel(carers, organizationName);
+          break;
+        case 'pdf':
+          exportToPdf(carers, organizationName);
+          break;
       }
     } catch (error) {
       console.error('Export error:', error);
@@ -52,17 +61,26 @@ export function ExportButton({ carers, organizationName, disabled }: ExportButto
           ) : (
             <Download className="w-4 h-4" />
           )}
-          <span>Export Report</span>
+          <span>Export</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => handleExport('excel')} className="gap-2">
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>Export to Excel (.xlsx)</span>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuItem onClick={() => handleExport('hse-pdf')} className="gap-2">
+          <Shield className="w-4 h-4 text-emerald-600" />
+          <span>HSE Audit Report (PDF)</span>
         </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleExport('hse-excel')} className="gap-2">
+          <Shield className="w-4 h-4 text-emerald-600" />
+          <span>HSE Audit Report (Excel)</span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => handleExport('pdf')} className="gap-2">
           <FileText className="w-4 h-4" />
-          <span>Export to PDF</span>
+          <span>Standard Report (PDF)</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handleExport('excel')} className="gap-2">
+          <FileSpreadsheet className="w-4 h-4" />
+          <span>Standard Report (Excel)</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -3,9 +3,10 @@
 import { User, FileText, ChevronRight, AlertCircle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { StatusBadge, StatusDot } from './StatusBadge';
+import { HSETierBadge, HSETierDot } from './HSETierBadge';
 import { Carer } from '@/types';
 import { cn } from '@/lib/utils';
+import { getHSETierColor } from '@/lib/compliance-rules';
 import { format, parseISO } from 'date-fns';
 
 interface CarerCardProps {
@@ -14,51 +15,62 @@ interface CarerCardProps {
 }
 
 export function CarerCard({ carer, onClick }: CarerCardProps) {
-  // Find the most urgent document
   const urgentDoc = carer.documents.find(d => d.status === 'expired') ||
     carer.documents.find(d => d.status === 'expiring_soon');
+
+  const tierBorderMap: Record<string, string> = {
+    green: 'border-green-200',
+    yellow: 'border-yellow-200 bg-yellow-50/20',
+    orange: 'border-orange-200 bg-orange-50/20',
+    purple: 'border-purple-200 bg-purple-50/20',
+    black: 'border-slate-700 bg-slate-50/30',
+  };
 
   return (
     <Card
       className={cn(
         'border transition-all duration-200 cursor-pointer card-hover',
-        carer.overallStatus === 'expired' && 'border-red-200 bg-red-50/30',
-        carer.overallStatus === 'expiring_soon' && 'border-amber-200 bg-amber-50/30'
+        tierBorderMap[carer.hseTier]
       )}
       onClick={onClick}
     >
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-4">
-          {/* Left section - Carer info */}
           <div className="flex items-start gap-3 min-w-0">
-            <div className={cn(
-              'flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center',
-              carer.overallStatus === 'compliant' ? 'bg-emerald-100' :
-                carer.overallStatus === 'expiring_soon' ? 'bg-amber-100' : 'bg-red-100'
-            )}>
-              <User className={cn(
-                'w-5 h-5',
-                carer.overallStatus === 'compliant' ? 'text-emerald-600' :
-                  carer.overallStatus === 'expiring_soon' ? 'text-amber-600' : 'text-red-600'
-              )} />
+            {/* HSE score circle */}
+            <div className="relative flex-shrink-0 w-11 h-11">
+              <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none" stroke="#e5e7eb" strokeWidth="3"
+                />
+                <path
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  fill="none" stroke={getHSETierColor(carer.hseTier)} strokeWidth="3"
+                  strokeDasharray={`${carer.hsePercentage}, 100`} strokeLinecap="round"
+                />
+              </svg>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-xs font-bold text-slate-700">{carer.hsePercentage}%</span>
+              </div>
             </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-1">
-                <h3 className="font-semibold text-slate-900 truncate">
-                  {carer.name}
-                </h3>
-                <StatusBadge status={carer.overallStatus} size="sm" showIcon={false} />
+                <h3 className="font-semibold text-slate-900 truncate">{carer.name}</h3>
+                <HSETierBadge tier={carer.hseTier} size="sm" showLabel={false} />
               </div>
 
               <div className="flex items-center gap-4 text-sm text-slate-500">
                 <span className="flex items-center gap-1">
                   <FileText className="w-3.5 h-3.5" />
-                  {carer.documents.length} documents
+                  {carer.documents.length} docs
+                </span>
+                <span className="text-xs">
+                  {carer.sectionScores.filter(s => s.tier === 'green').length}/10 sections
                 </span>
               </div>
 
-              {/* Urgent alert */}
               {urgentDoc && (
                 <div className={cn(
                   'mt-2 flex items-center gap-2 p-2 rounded-lg text-xs',
@@ -69,34 +81,20 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
                     {urgentDoc.documentTypeDisplay}
                     {urgentDoc.status === 'expired' ? ' expired' :
                       urgentDoc.daysUntilExpiry !== null ? ` expires in ${urgentDoc.daysUntilExpiry} days` : ' expiring soon'}
-                    {urgentDoc.expiryDate && ` (${format(parseISO(urgentDoc.expiryDate), 'dd MMM yyyy')})`}
                   </span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Right section - Stats and action */}
-          <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-3 text-sm">
-              {carer.compliantCount > 0 && (
-                <span className="flex items-center gap-1">
-                  <StatusDot status="compliant" size="sm" />
-                  <span className="text-slate-600">{carer.compliantCount}</span>
-                </span>
-              )}
-              {carer.expiringCount > 0 && (
-                <span className="flex items-center gap-1">
-                  <StatusDot status="expiring_soon" size="sm" />
-                  <span className="text-slate-600">{carer.expiringCount}</span>
-                </span>
-              )}
-              {carer.expiredCount > 0 && (
-                <span className="flex items-center gap-1">
-                  <StatusDot status="expired" size="sm" />
-                  <span className="text-slate-600">{carer.expiredCount}</span>
-                </span>
-              )}
+          <div className="flex items-center gap-2">
+            {/* Mini section bars */}
+            <div className="hidden sm:flex gap-0.5">
+              {carer.sectionScores.map(s => (
+                <div key={s.sectionNumber} className="flex flex-col items-center gap-0.5">
+                  <HSETierDot tier={s.tier} size="sm" />
+                </div>
+              ))}
             </div>
 
             <Button variant="ghost" size="sm" className="flex-shrink-0">

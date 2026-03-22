@@ -1,103 +1,40 @@
-import { ComplianceRule, ComplianceStatus, DocumentType, ExtractedDocument, Carer, RequiredDocument, ComplianceMetrics, ActionItem } from '@/types';
+import {
+  ComplianceRule, ComplianceStatus, DocumentType, ExtractedDocument,
+  Carer, RequiredDocument, ComplianceMetrics, ActionItem,
+  HSESectionScore, HSEQuestionResult, HSETier, CarerConditions,
+  CorrectiveAction, HSEAuditSection, DEFAULT_CARER_CONDITIONS,
+} from '@/types';
+import { HSE_SECTIONS } from './hse-sections';
 import { differenceInDays, parseISO, isValid } from 'date-fns';
 
-// HIQA 2025-2026 Compliance Rules
-// Reference: https://www.hiqa.ie/hiqa-news-updates/hiqa-welcomes-significant-change-nursing-home-regulations-which-take-effect-today
+// ============================================================================
+// Legacy HIQA rules (kept for backward compat with document status calc)
+// ============================================================================
+
 export const COMPLIANCE_RULES: ComplianceRule[] = [
-  {
-    documentType: 'garda_vetting',
-    displayName: 'Garda Vetting Disclosure',
-    required: true,
-    validityPeriodMonths: 36, // 3 years re-vetting requirement
-    warningThresholdDays: 60,
-    hiqaReference: 'National Vetting Bureau Acts 2012-2016',
-  },
-  {
-    documentType: 'manual_handling',
-    displayName: 'Manual Handling Certificate',
-    required: true,
-    validityPeriodMonths: 36,
-    warningThresholdDays: 30,
-    hiqaReference: 'Safety, Health and Welfare at Work Act 2005',
-  },
-  {
-    documentType: 'fire_safety',
-    displayName: 'Fire Safety Training',
-    required: true,
-    validityPeriodMonths: 24, // Annual refresher recommended, 2-year max
-    warningThresholdDays: 30,
-    hiqaReference: 'Fire Services Act 1981',
-  },
-  {
-    documentType: 'safeguarding',
-    displayName: 'Safeguarding Vulnerable Adults',
-    required: true,
-    validityPeriodMonths: 36,
-    warningThresholdDays: 30,
-    hiqaReference: 'HIQA Draft National Standards for Home Support Services 2024',
-  },
-  {
-    documentType: 'first_aid',
-    displayName: 'First Aid / CPR Certificate',
-    required: true,
-    validityPeriodMonths: 24,
-    warningThresholdDays: 30,
-    hiqaReference: 'Safety, Health and Welfare at Work (General Application) Regulations 2007',
-  },
-  {
-    documentType: 'medication_management',
-    displayName: 'Safe Administration of Medication',
-    required: true,
-    validityPeriodMonths: 36,
-    warningThresholdDays: 30,
-    hiqaReference: 'HIQA Medication Management Standards',
-  },
-  {
-    documentType: 'infection_control',
-    displayName: 'Infection Prevention & Control',
-    required: true,
-    validityPeriodMonths: 24,
-    warningThresholdDays: 30,
-    hiqaReference: 'HIQA National Standards - Pandemic Preparedness',
-  },
-  {
-    documentType: 'insurance',
-    displayName: 'Professional Indemnity Insurance',
-    required: false, // Depends on employment status
-    validityPeriodMonths: 12,
-    warningThresholdDays: 30,
-    hiqaReference: 'Professional Insurance Requirements',
-  },
-  {
-    documentType: 'professional_registration',
-    displayName: 'Professional Registration (NMBI/CORU)',
-    required: false, // Role-dependent
-    validityPeriodMonths: 12,
-    warningThresholdDays: 30,
-    hiqaReference: 'Health and Social Care Professionals Act 2005',
-  },
-  {
-    documentType: 'training_certificate',
-    displayName: 'Training Certificate',
-    required: false,
-    validityPeriodMonths: 36,
-    warningThresholdDays: 30,
-  },
-  {
-    documentType: 'other',
-    displayName: 'Other Document',
-    required: false,
-    validityPeriodMonths: null,
-    warningThresholdDays: 30,
-  },
+  { documentType: 'garda_vetting', displayName: 'Garda Vetting Disclosure', required: true, validityPeriodMonths: 36, warningThresholdDays: 60, hiqaReference: 'National Vetting Bureau Acts 2012-2016' },
+  { documentType: 'manual_handling', displayName: 'Manual Handling Certificate', required: true, validityPeriodMonths: 36, warningThresholdDays: 30 },
+  { documentType: 'fire_safety', displayName: 'Fire Safety Training', required: true, validityPeriodMonths: 24, warningThresholdDays: 30 },
+  { documentType: 'safeguarding', displayName: 'Safeguarding Vulnerable Adults', required: true, validityPeriodMonths: 36, warningThresholdDays: 30 },
+  { documentType: 'first_aid', displayName: 'First Aid / CPR Certificate', required: true, validityPeriodMonths: 24, warningThresholdDays: 30 },
+  { documentType: 'medication_management', displayName: 'Safe Administration of Medication', required: true, validityPeriodMonths: 36, warningThresholdDays: 30 },
+  { documentType: 'infection_control', displayName: 'Infection Prevention & Control', required: true, validityPeriodMonths: 24, warningThresholdDays: 30 },
+  { documentType: 'insurance', displayName: 'Professional Indemnity Insurance', required: false, validityPeriodMonths: 12, warningThresholdDays: 30 },
+  { documentType: 'professional_registration', displayName: 'Professional Registration (NMBI/CORU)', required: false, validityPeriodMonths: 12, warningThresholdDays: 30 },
+  { documentType: 'training_certificate', displayName: 'Training Certificate', required: false, validityPeriodMonths: 36, warningThresholdDays: 30 },
+  { documentType: 'children_first', displayName: 'Children First Training', required: false, validityPeriodMonths: 36, warningThresholdDays: 30 },
+  { documentType: 'driving_licence', displayName: 'Driving Licence', required: false, validityPeriodMonths: null, warningThresholdDays: 60 },
+  { documentType: 'car_insurance', displayName: 'Car Insurance', required: false, validityPeriodMonths: 12, warningThresholdDays: 30 },
+  { documentType: 'car_tax', displayName: 'Motor Tax', required: false, validityPeriodMonths: 12, warningThresholdDays: 30 },
+  { documentType: 'other', displayName: 'Other Document', required: false, validityPeriodMonths: null, warningThresholdDays: 30 },
 ];
 
-// Default warning threshold in days
 export const DEFAULT_WARNING_DAYS = 30;
 
-/**
- * Calculate compliance status for a document
- */
+// ============================================================================
+// Document Status Calculation
+// ============================================================================
+
 export function calculateDocumentStatus(
   expiryDate: string | null,
   warningThresholdDays: number = DEFAULT_WARNING_DAYS
@@ -113,37 +50,287 @@ export function calculateDocumentStatus(
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-
   const daysUntilExpiry = differenceInDays(expiry, today);
 
-  if (daysUntilExpiry < 0) {
-    return { status: 'expired', daysUntilExpiry };
-  }
-
-  if (daysUntilExpiry <= warningThresholdDays) {
-    return { status: 'expiring_soon', daysUntilExpiry };
-  }
-
+  if (daysUntilExpiry < 0) return { status: 'expired', daysUntilExpiry };
+  if (daysUntilExpiry <= warningThresholdDays) return { status: 'expiring_soon', daysUntilExpiry };
   return { status: 'compliant', daysUntilExpiry };
 }
 
-/**
- * Get the compliance rule for a document type
- */
 export function getComplianceRule(documentType: DocumentType): ComplianceRule {
   return COMPLIANCE_RULES.find(r => r.documentType === documentType) || COMPLIANCE_RULES[COMPLIANCE_RULES.length - 1];
 }
 
-/**
- * Get required documents list based on HIQA standards
- */
 export function getRequiredDocuments(): ComplianceRule[] {
   return COMPLIANCE_RULES.filter(r => r.required);
 }
 
+// ============================================================================
+// HSE Tier Calculation
+// ============================================================================
+
+export function calculateHSETier(percentage: number): HSETier {
+  if (percentage === 100) return 'green';
+  if (percentage >= 85) return 'yellow';
+  if (percentage >= 50) return 'orange';
+  if (percentage > 0) return 'purple';
+  return 'black';
+}
+
+export function getHSETierLabel(tier: HSETier): string {
+  const labels: Record<HSETier, string> = {
+    green: 'Fully Compliant',
+    yellow: 'Substantially Compliant',
+    orange: 'Partially Compliant',
+    purple: 'Non-Compliant',
+    black: 'Critically Non-Compliant',
+  };
+  return labels[tier];
+}
+
+export function getHSETierColor(tier: HSETier): string {
+  const colors: Record<HSETier, string> = {
+    green: '#22c55e',
+    yellow: '#eab308',
+    orange: '#f97316',
+    purple: '#a855f7',
+    black: '#1e293b',
+  };
+  return colors[tier];
+}
+
+export function getHSETierBgClass(tier: HSETier): string {
+  const classes: Record<HSETier, string> = {
+    green: 'bg-green-500',
+    yellow: 'bg-yellow-500',
+    orange: 'bg-orange-500',
+    purple: 'bg-purple-500',
+    black: 'bg-slate-900',
+  };
+  return classes[tier];
+}
+
+export function getHSETierTextClass(tier: HSETier): string {
+  const classes: Record<HSETier, string> = {
+    green: 'text-green-700',
+    yellow: 'text-yellow-700',
+    orange: 'text-orange-700',
+    purple: 'text-purple-700',
+    black: 'text-slate-900',
+  };
+  return classes[tier];
+}
+
+export function getHSETierBorderClass(tier: HSETier): string {
+  const classes: Record<HSETier, string> = {
+    green: 'border-green-300',
+    yellow: 'border-yellow-300',
+    orange: 'border-orange-300',
+    purple: 'border-purple-300',
+    black: 'border-slate-700',
+  };
+  return classes[tier];
+}
+
+export function getHSETierBadgeClass(tier: HSETier): string {
+  const classes: Record<HSETier, string> = {
+    green: 'bg-green-100 text-green-800 border-green-300',
+    yellow: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+    orange: 'bg-orange-100 text-orange-800 border-orange-300',
+    purple: 'bg-purple-100 text-purple-800 border-purple-300',
+    black: 'bg-slate-800 text-white border-slate-700',
+  };
+  return classes[tier];
+}
+
+// ============================================================================
+// HSE Section Scoring
+// ============================================================================
+
 /**
- * Aggregate carer compliance from their documents
+ * Evaluate a single HSE question against available documents
  */
+function evaluateQuestion(
+  question: typeof HSE_SECTIONS[number]['questions'][number],
+  documents: ExtractedDocument[],
+  conditions: CarerConditions
+): HSEQuestionResult {
+  // Check if question is conditional and condition is not met → N/A
+  if (question.conditionalOn && !conditions[question.conditionalOn]) {
+    return {
+      questionRef: question.ref,
+      questionText: question.text,
+      compliant: false,
+      notApplicable: true,
+      linkedDocuments: [],
+      gap: null,
+    };
+  }
+
+  // Find matching documents
+  const matchingDocs = documents.filter(doc =>
+    question.requiredDocTypes.includes(doc.documentType)
+  );
+
+  let compliant = false;
+
+  if (question.orLogic) {
+    // OR logic: any one matching document suffices
+    compliant = matchingDocs.some(doc => doc.status === 'compliant' || doc.status === 'expiring_soon');
+  } else {
+    // AND logic (but for single doc type, just need one present and valid)
+    if (matchingDocs.length > 0) {
+      // Check the best status among matching docs
+      compliant = matchingDocs.some(doc => doc.status === 'compliant' || doc.status === 'expiring_soon');
+    }
+  }
+
+  // Check expiry if specified
+  if (compliant && question.expiryMonths) {
+    const validDoc = matchingDocs.find(doc => doc.status === 'compliant' || doc.status === 'expiring_soon');
+    if (validDoc && validDoc.status === 'expired') {
+      compliant = false;
+    }
+  }
+
+  const gap = compliant ? null : generateGapDescription(question, matchingDocs);
+
+  return {
+    questionRef: question.ref,
+    questionText: question.text,
+    compliant,
+    notApplicable: false,
+    linkedDocuments: matchingDocs,
+    gap,
+  };
+}
+
+function generateGapDescription(
+  question: typeof HSE_SECTIONS[number]['questions'][number],
+  matchingDocs: ExtractedDocument[]
+): string {
+  if (matchingDocs.length === 0) {
+    return `No document on file for: ${question.text}`;
+  }
+  const expired = matchingDocs.filter(d => d.status === 'expired');
+  if (expired.length > 0) {
+    return `Document expired: ${expired[0].documentTypeDisplay} (expired ${expired[0].expiryDate})`;
+  }
+  return `Document does not meet requirement: ${question.text}`;
+}
+
+/**
+ * Calculate score for a single HSE section
+ */
+export function calculateHSESectionScore(
+  section: typeof HSE_SECTIONS[number],
+  documents: ExtractedDocument[],
+  conditions: CarerConditions
+): HSESectionScore {
+  const questionResults = section.questions.map(q => evaluateQuestion(q, documents, conditions));
+
+  const applicableQuestions = questionResults.filter(r => !r.notApplicable);
+  const compliantQuestions = applicableQuestions.filter(r => r.compliant).length;
+  const notApplicableQuestions = questionResults.filter(r => r.notApplicable).length;
+  const totalApplicable = applicableQuestions.length;
+
+  const percentage = totalApplicable > 0
+    ? Math.round((compliantQuestions / totalApplicable) * 100)
+    : 100; // All N/A = fully compliant
+
+  return {
+    sectionNumber: section.sectionNumber,
+    sectionName: section.sectionName,
+    totalQuestions: section.questions.length,
+    compliantQuestions,
+    notApplicableQuestions,
+    percentage,
+    tier: calculateHSETier(percentage),
+    questionResults,
+  };
+}
+
+/**
+ * Calculate full HSE compliance for a carer across all 10 sections
+ */
+export function calculateCarerHSECompliance(
+  documents: ExtractedDocument[],
+  conditions: CarerConditions
+): {
+  sectionScores: HSESectionScore[];
+  hsePercentage: number;
+  hseTier: HSETier;
+} {
+  const sectionScores = HSE_SECTIONS.map(section =>
+    calculateHSESectionScore(section, documents, conditions)
+  );
+
+  // Overall percentage: weighted average across all applicable questions
+  let totalApplicable = 0;
+  let totalCompliant = 0;
+
+  sectionScores.forEach(score => {
+    const applicable = score.totalQuestions - score.notApplicableQuestions;
+    totalApplicable += applicable;
+    totalCompliant += score.compliantQuestions;
+  });
+
+  const hsePercentage = totalApplicable > 0
+    ? Math.round((totalCompliant / totalApplicable) * 100)
+    : 0;
+
+  return {
+    sectionScores,
+    hsePercentage,
+    hseTier: calculateHSETier(hsePercentage),
+  };
+}
+
+// ============================================================================
+// Corrective Action Generation
+// ============================================================================
+
+export function generateCorrectiveActions(carer: Carer): CorrectiveAction[] {
+  const actions: CorrectiveAction[] = [];
+  const now = new Date().toISOString();
+
+  carer.sectionScores.forEach(section => {
+    section.questionResults
+      .filter(r => !r.compliant && !r.notApplicable && r.gap)
+      .forEach(result => {
+        // Determine priority based on section and nature of gap
+        let priority: CorrectiveAction['priority'] = 'medium';
+        if (section.sectionNumber === 2) priority = 'critical'; // Garda vetting
+        else if (section.sectionNumber === 5 && result.linkedDocuments.some(d => d.status === 'expired')) priority = 'high';
+        else if (result.linkedDocuments.length === 0) priority = 'high';
+
+        actions.push({
+          id: `ca_${carer.id}_${result.questionRef}_${Date.now()}`,
+          carerId: carer.id,
+          carerName: carer.name,
+          sectionNumber: section.sectionNumber as HSEAuditSection,
+          sectionName: section.sectionName,
+          questionRef: result.questionRef,
+          gap: result.gap!,
+          status: 'open',
+          priority,
+          assignedTo: null,
+          deadline: null,
+          createdAt: now,
+          updatedAt: now,
+          resolvedAt: null,
+          notes: null,
+        });
+      });
+  });
+
+  return actions;
+}
+
+// ============================================================================
+// Legacy Carer Compliance (backward compat + used alongside HSE)
+// ============================================================================
+
 export function calculateCarerCompliance(documents: ExtractedDocument[]): {
   overallStatus: ComplianceStatus;
   compliantCount: number;
@@ -174,36 +361,24 @@ export function calculateCarerCompliance(documents: ExtractedDocument[]): {
     };
   });
 
-  // Determine overall status
-  // Priority: expired (actual expired docs) > missing (required docs not uploaded) > expiring_soon > compliant
   let overallStatus: ComplianceStatus = 'compliant';
-
   const hasMissingRequired = requiredDocuments.some(r => !r.present);
 
-  if (expiredCount > 0) {
-    // Has documents that are past their expiry date
-    overallStatus = 'expired';
-  } else if (hasMissingRequired) {
-    // Missing required documents (never uploaded) - distinct from expired
-    overallStatus = 'missing';
-  } else if (expiringCount > 0) {
-    // Has documents expiring soon
-    overallStatus = 'expiring_soon';
-  }
+  if (expiredCount > 0) overallStatus = 'expired';
+  else if (hasMissingRequired) overallStatus = 'missing';
+  else if (expiringCount > 0) overallStatus = 'expiring_soon';
 
-  return {
-    overallStatus,
-    compliantCount,
-    expiringCount,
-    expiredCount,
-    requiredDocuments,
-  };
+  return { overallStatus, compliantCount, expiringCount, expiredCount, requiredDocuments };
 }
 
-/**
- * Group documents by carer name
- */
-export function groupDocumentsByPerson(documents: ExtractedDocument[]): Carer[] {
+// ============================================================================
+// Group Documents by Person → Carer[]
+// ============================================================================
+
+export function groupDocumentsByPerson(
+  documents: ExtractedDocument[],
+  conditionsMap?: Map<string, CarerConditions>
+): Carer[] {
   const carerMap = new Map<string, ExtractedDocument[]>();
 
   documents.forEach(doc => {
@@ -216,30 +391,35 @@ export function groupDocumentsByPerson(documents: ExtractedDocument[]): Carer[] 
   const carers: Carer[] = [];
 
   carerMap.forEach((docs, normalizedName) => {
-    const compliance = calculateCarerCompliance(docs);
     const displayName = docs[0]?.personName || normalizedName;
+    const carerId = normalizedName.replace(/\s+/g, '-').toLowerCase();
+    const conditions = conditionsMap?.get(normalizedName) || { ...DEFAULT_CARER_CONDITIONS };
+
+    // Legacy compliance
+    const compliance = calculateCarerCompliance(docs);
+
+    // HSE compliance
+    const hse = calculateCarerHSECompliance(docs, conditions);
 
     carers.push({
-      id: normalizedName.replace(/\s+/g, '-').toLowerCase(),
+      id: carerId,
       name: displayName,
       normalizedName,
       documents: docs,
       ...compliance,
       missingCount: compliance.requiredDocuments.filter(r => !r.present).length,
+      conditions,
+      sectionScores: hse.sectionScores,
+      hsePercentage: hse.hsePercentage,
+      hseTier: hse.hseTier,
     });
   });
 
-  // Sort: expired first, then missing, then expiring_soon, then compliant
-  // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
-  return carers.sort((a, b) => {
-    const statusOrder = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 };
-    return statusOrder[a.overallStatus] - statusOrder[b.overallStatus];
-  });
+  // Sort by HSE tier (worst first)
+  const tierOrder: Record<HSETier, number> = { black: 0, purple: 1, orange: 2, yellow: 3, green: 4 };
+  return carers.sort((a, b) => tierOrder[a.hseTier] - tierOrder[b.hseTier]);
 }
 
-/**
- * Normalize name for matching across documents
- */
 export function normalizeName(name: string): string {
   return name
     .toLowerCase()
@@ -250,25 +430,32 @@ export function normalizeName(name: string): string {
     .join(' ');
 }
 
-/**
- * Calculate overall compliance metrics
- */
+// ============================================================================
+// Metrics
+// ============================================================================
+
 export function calculateMetrics(carers: Carer[]): ComplianceMetrics {
   const totalCarers = carers.length;
   const totalDocuments = carers.reduce((sum, c) => sum + c.documents.length, 0);
+  const compliantCarers = carers.filter(c => c.hseTier === 'green').length;
+  const expiringCarers = carers.filter(c => c.hseTier === 'yellow').length;
+  const nonCompliantCarers = carers.filter(c => c.hseTier === 'purple' || c.hseTier === 'black').length;
+  const documentsNeedingAction = carers.reduce((sum, c) => sum + c.expiringCount + c.expiredCount, 0);
 
-  const compliantCarers = carers.filter(c => c.overallStatus === 'compliant').length;
-  const expiringCarers = carers.filter(c => c.overallStatus === 'expiring_soon').length;
-  const nonCompliantCarers = carers.filter(c => c.overallStatus === 'expired').length;
-
-  const documentsNeedingAction = carers.reduce(
-    (sum, c) => sum + c.expiringCount + c.expiredCount,
-    0
-  );
-
-  const compliancePercentage = totalCarers > 0
-    ? Math.round((compliantCarers / totalCarers) * 100)
+  const overallHSEPercentage = totalCarers > 0
+    ? Math.round(carers.reduce((sum, c) => sum + c.hsePercentage, 0) / totalCarers)
     : 0;
+
+  const sectionsFullyCompliant = totalCarers > 0
+    ? carers.reduce((sum, c) => sum + c.sectionScores.filter(s => s.tier === 'green').length, 0)
+    : 0;
+
+  // Count open corrective actions from all carers
+  const openCorrectiveActions = carers.reduce((sum, c) => {
+    return sum + c.sectionScores.reduce((sSum, s) => {
+      return sSum + s.questionResults.filter(q => !q.compliant && !q.notApplicable).length;
+    }, 0);
+  }, 0);
 
   return {
     totalCarers,
@@ -277,13 +464,18 @@ export function calculateMetrics(carers: Carer[]): ComplianceMetrics {
     expiringCarers,
     nonCompliantCarers,
     documentsNeedingAction,
-    compliancePercentage,
+    compliancePercentage: totalCarers > 0 ? Math.round((compliantCarers / totalCarers) * 100) : 0,
+    overallHSEPercentage,
+    overallHSETier: calculateHSETier(overallHSEPercentage),
+    sectionsFullyCompliant,
+    openCorrectiveActions,
   };
 }
 
-/**
- * Generate action items for audit report
- */
+// ============================================================================
+// Action Items (legacy format, still used by exports)
+// ============================================================================
+
 export function generateActionItems(carers: Carer[]): ActionItem[] {
   const items: ActionItem[] = [];
 
@@ -310,7 +502,7 @@ export function generateActionItems(carers: Carer[]): ActionItem[] {
       }
     });
 
-    // Check for missing required documents
+    // Missing required docs
     carer.requiredDocuments
       .filter(r => !r.present)
       .forEach(req => {
@@ -325,7 +517,6 @@ export function generateActionItems(carers: Carer[]): ActionItem[] {
       });
   });
 
-  // Sort by priority
   return items.sort((a, b) => {
     const priorityOrder = { urgent: 0, warning: 1, info: 2 };
     return priorityOrder[a.priority] - priorityOrder[b.priority];

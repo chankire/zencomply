@@ -79,7 +79,7 @@ export function Header() {
             <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
               <FileText className="w-4 h-4 text-emerald-600" />
               <span className="text-xs font-medium text-emerald-700">
-                HIQA 2025-2026 Ready
+                HSE Audit V3.5
               </span>
             </div>
             <div className="h-6 w-px bg-slate-200" />

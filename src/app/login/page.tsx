@@ -106,7 +106,7 @@ export default function LoginPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-medium"
               >
                 <Shield className="w-3.5 h-3.5" />
-                HIQA 2025-2026 Ready
+                HSE Audit V3.5 Ready
               </motion.div>
             </div>
 

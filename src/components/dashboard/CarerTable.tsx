@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { CarerCard } from './CarerCard';
 import { CarerDetailDialog } from './CarerDetailDialog';
-import { Carer, ComplianceStatus } from '@/types';
+import { Carer, ComplianceStatus, HSETier } from '@/types';
 import { cn } from '@/lib/utils';
 
 interface CarerTableProps {
@@ -20,42 +20,25 @@ interface CarerTableProps {
   initialFilter?: 'all' | ComplianceStatus;
 }
 
-type SortOption = 'name' | 'status' | 'documents';
-type FilterOption = 'all' | ComplianceStatus;
+type SortOption = 'name' | 'tier' | 'documents' | 'percentage';
+type FilterOption = 'all' | HSETier;
 
-// Status priority order for sorting (consistent across the app)
-// Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
-const STATUS_ORDER = { expired: 0, missing: 1, expiring_soon: 2, compliant: 3 } as const;
+const TIER_ORDER: Record<HSETier, number> = { black: 0, purple: 1, orange: 2, yellow: 3, green: 4 };
 
 export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<FilterOption>(initialFilter);
-  const [sort, setSort] = useState<SortOption>('status');
+  const [filter, setFilter] = useState<FilterOption>('all');
+  const [sort, setSort] = useState<SortOption>('tier');
   const [selectedCarer, setSelectedCarer] = useState<Carer | null>(null);
 
-  // Update filter when initialFilter changes
-  useEffect(() => {
-    setFilter(initialFilter);
-  }, [initialFilter]);
-
-  // Filter carers - memoized to prevent unnecessary recalculations
   const filteredCarers = useMemo(() => {
     return carers.filter((carer) => {
-      // Search filter
-      if (search && !carer.name.toLowerCase().includes(search.toLowerCase())) {
-        return false;
-      }
-
-      // Status filter
-      if (filter !== 'all' && carer.overallStatus !== filter) {
-        return false;
-      }
-
+      if (search && !carer.name.toLowerCase().includes(search.toLowerCase())) return false;
+      if (filter !== 'all' && carer.hseTier !== filter) return false;
       return true;
     });
   }, [carers, search, filter]);
 
-  // Sort carers - memoized to prevent unnecessary recalculations
   const sortedCarers = useMemo(() => {
     return [...filteredCarers].sort((a, b) => {
       switch (sort) {
@@ -63,31 +46,33 @@ export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
           return a.name.localeCompare(b.name);
         case 'documents':
           return b.documents.length - a.documents.length;
-        case 'status':
+        case 'percentage':
+          return a.hsePercentage - b.hsePercentage;
+        case 'tier':
         default:
-          // Priority: expired (urgent) > missing (incomplete) > expiring_soon > compliant
-          return STATUS_ORDER[a.overallStatus] - STATUS_ORDER[b.overallStatus];
+          return TIER_ORDER[a.hseTier] - TIER_ORDER[b.hseTier];
       }
     });
   }, [filteredCarers, sort]);
 
   const filterOptions: { value: FilterOption; label: string }[] = [
-    { value: 'all', label: 'All Carers' },
-    { value: 'expired', label: 'Expired Documents' },
-    { value: 'missing', label: 'Missing Documents' },
-    { value: 'expiring_soon', label: 'Expiring Soon' },
-    { value: 'compliant', label: 'Compliant' },
+    { value: 'all', label: 'All Tiers' },
+    { value: 'green', label: 'Fully Compliant' },
+    { value: 'yellow', label: 'Substantially Compliant' },
+    { value: 'orange', label: 'Partially Compliant' },
+    { value: 'purple', label: 'Non-Compliant' },
+    { value: 'black', label: 'Critically Non-Compliant' },
   ];
 
   const sortOptions: { value: SortOption; label: string }[] = [
-    { value: 'status', label: 'By Status' },
+    { value: 'tier', label: 'By HSE Tier' },
+    { value: 'percentage', label: 'By Score' },
     { value: 'name', label: 'By Name' },
     { value: 'documents', label: 'By Documents' },
   ];
 
   return (
     <div className="space-y-4">
-      {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -144,14 +129,10 @@ export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
         </div>
       </div>
 
-      {/* Results count */}
       <div className="flex items-center justify-between text-sm text-slate-500">
-        <span>
-          Showing {sortedCarers.length} of {carers.length} carers
-        </span>
+        <span>Showing {sortedCarers.length} of {carers.length} carers</span>
       </div>
 
-      {/* Carer list */}
       {sortedCarers.length > 0 ? (
         <div className="space-y-3">
           {sortedCarers.map((carer) => (
@@ -172,7 +153,6 @@ export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
         </div>
       )}
 
-      {/* Carer detail dialog */}
       {selectedCarer && (
         <CarerDetailDialog
           carer={selectedCarer}

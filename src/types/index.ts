@@ -1,24 +1,167 @@
-// Core types for AuditReady healthcare compliance platform
+// Core types for ZenComplyAI — HSE Audit Tool V3.5 compliance platform
+
+// ============================================================================
+// Document Types — expanded to 35+ for full HSE audit coverage
+// ============================================================================
 
 export type DocumentType =
+  // Section 1: Recruitment & Selection
+  | 'cv_resume'
+  | 'interview_record'
+  | 'reference_check'
+  | 'job_description'
+  | 'employment_contract'
+  | 'identity_document'
+  // Section 2: Garda Vetting & Police Clearance
   | 'garda_vetting'
+  | 'police_clearance'
+  // Section 3: Health & Fitness
+  | 'medical_fitness_cert'
+  | 'occupational_health_assessment'
+  // Section 4: Qualifications & Training
+  | 'qqi_cert'
+  | 'equivalent_qualification'
+  | 'nursing_degree'
   | 'training_certificate'
-  | 'insurance'
-  | 'professional_registration'
-  | 'safeguarding'
+  | 'training_plan'
+  | 'competency_assessment'
+  // Section 5: Mandatory Training
   | 'manual_handling'
+  | 'safeguarding'
+  | 'children_first'
   | 'medication_management'
   | 'fire_safety'
   | 'first_aid'
   | 'infection_control'
+  | 'dementia_care'
+  | 'food_safety'
+  // Section 6: Insurance & Indemnity
+  | 'insurance'
+  | 'professional_registration'
+  // Section 7: Vehicle & Driving
+  | 'driving_licence'
+  | 'car_insurance'
+  | 'car_tax'
+  | 'nct_cert'
+  // Section 8: Supervision & Performance
+  | 'supervision_record'
+  | 'performance_review'
+  | 'probation_review'
+  // Section 9: Policies & Procedures
+  | 'policy_acknowledgement'
+  | 'code_of_conduct'
+  | 'confidentiality_agreement'
+  // Section 10: Ongoing Compliance
+  | 'cpd_record'
+  | 'incident_report'
+  | 'complaint_record'
   | 'other';
 
 export type ComplianceStatus = 'compliant' | 'expiring_soon' | 'expired' | 'missing';
 
+// ============================================================================
+// HSE Audit Tool V3.5 — 5-Tier Scoring
+// ============================================================================
+
+export type HSETier = 'green' | 'yellow' | 'orange' | 'purple' | 'black';
+
+export type HSEAuditSection = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+
+export interface HSESectionScore {
+  sectionNumber: HSEAuditSection;
+  sectionName: string;
+  totalQuestions: number;
+  compliantQuestions: number;
+  notApplicableQuestions: number;
+  percentage: number;
+  tier: HSETier;
+  questionResults: HSEQuestionResult[];
+}
+
+export interface HSEQuestionResult {
+  questionRef: string;
+  questionText: string;
+  compliant: boolean;
+  notApplicable: boolean;
+  linkedDocuments: ExtractedDocument[];
+  gap: string | null;
+}
+
+// ============================================================================
+// Carer Conditions — drives conditional compliance rules
+// ============================================================================
+
+export interface CarerConditions {
+  usesVehicle: boolean;
+  providesDementiaCare: boolean;
+  livedAbroad: boolean;
+  employedOver3Years: boolean;
+  isNewEntrant: boolean;
+  providesChildcare: boolean;
+  handlesMedication: boolean;
+  handlesFood: boolean;
+}
+
+export const DEFAULT_CARER_CONDITIONS: CarerConditions = {
+  usesVehicle: false,
+  providesDementiaCare: false,
+  livedAbroad: false,
+  employedOver3Years: false,
+  isNewEntrant: false,
+  providesChildcare: false,
+  handlesMedication: true, // Most carers handle medication
+  handlesFood: false,
+};
+
+// ============================================================================
+// Corrective Action Register
+// ============================================================================
+
+export type CorrectiveActionStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface CorrectiveAction {
+  id: string;
+  carerId: string;
+  carerName: string;
+  sectionNumber: HSEAuditSection;
+  sectionName: string;
+  questionRef: string;
+  gap: string;
+  status: CorrectiveActionStatus;
+  priority: 'critical' | 'high' | 'medium' | 'low';
+  assignedTo: string | null;
+  deadline: string | null;
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+  notes: string | null;
+}
+
+// ============================================================================
+// Organisation & Branch hierarchy
+// ============================================================================
+
+export interface Organisation {
+  id: string;
+  name: string;
+  branches: Branch[];
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  region: string;
+  carerCount: number;
+}
+
+// ============================================================================
+// Core Document & Carer interfaces
+// ============================================================================
+
 export interface ExtractedDocument {
   id: string;
   fileName: string;
-  fileType: 'pdf' | 'docx';
+  fileType: 'pdf' | 'docx' | 'png' | 'jpg';
   uploadedAt: string;
 
   // AI-extracted fields
@@ -44,18 +187,24 @@ export interface ExtractedDocument {
 export interface Carer {
   id: string;
   name: string;
-  normalizedName: string; // For matching across documents
+  normalizedName: string;
   documents: ExtractedDocument[];
 
-  // Aggregated compliance
+  // Aggregated compliance (legacy, still used for backward compat)
   overallStatus: ComplianceStatus;
   compliantCount: number;
   expiringCount: number;
   expiredCount: number;
   missingCount: number;
 
-  // Required documents tracking (HIQA 2025-2026)
+  // Required documents tracking
   requiredDocuments: RequiredDocument[];
+
+  // HSE Audit Tool V3.5 scoring
+  conditions: CarerConditions;
+  sectionScores: HSESectionScore[];
+  hsePercentage: number;
+  hseTier: HSETier;
 }
 
 export interface RequiredDocument {
@@ -65,15 +214,43 @@ export interface RequiredDocument {
   document?: ExtractedDocument;
 }
 
-// HIQA 2025-2026 Compliance Rules
+// ============================================================================
+// Compliance Rules
+// ============================================================================
+
 export interface ComplianceRule {
   documentType: DocumentType;
   displayName: string;
   required: boolean;
-  validityPeriodMonths: number | null; // null = no expiry
+  validityPeriodMonths: number | null;
   warningThresholdDays: number;
   hiqaReference?: string;
 }
+
+// ============================================================================
+// HSE Section Definition (used in hse-sections.ts)
+// ============================================================================
+
+export interface HSEQuestion {
+  ref: string;
+  text: string;
+  requiredDocTypes: DocumentType[];
+  orLogic: boolean; // true = any one doc suffices, false = all needed
+  conditionalOn?: keyof CarerConditions;
+  expiryMonths?: number;
+  specification?: string;
+}
+
+export interface HSESectionDefinition {
+  sectionNumber: HSEAuditSection;
+  sectionName: string;
+  description: string;
+  questions: HSEQuestion[];
+}
+
+// ============================================================================
+// Metrics & Reporting
+// ============================================================================
 
 export interface ComplianceMetrics {
   totalCarers: number;
@@ -83,6 +260,11 @@ export interface ComplianceMetrics {
   nonCompliantCarers: number;
   documentsNeedingAction: number;
   compliancePercentage: number;
+  // HSE-specific
+  overallHSEPercentage: number;
+  overallHSETier: HSETier;
+  sectionsFullyCompliant: number;
+  openCorrectiveActions: number;
 }
 
 export interface AuditReport {
@@ -92,6 +274,7 @@ export interface AuditReport {
   metrics: ComplianceMetrics;
   carers: Carer[];
   actionItems: ActionItem[];
+  correctiveActions: CorrectiveAction[];
 }
 
 export interface ActionItem {
@@ -103,7 +286,10 @@ export interface ActionItem {
   recommendedAction: string;
 }
 
+// ============================================================================
 // Upload state management
+// ============================================================================
+
 export interface UploadProgress {
   fileId: string;
   fileName: string;
@@ -113,10 +299,14 @@ export interface UploadProgress {
   document?: ExtractedDocument;
 }
 
+// ============================================================================
 // Storage schema
+// ============================================================================
+
 export interface StorageData {
   documents: ExtractedDocument[];
   carers: Carer[];
+  correctiveActions: CorrectiveAction[];
   lastUpdated: string;
   version: string;
 }

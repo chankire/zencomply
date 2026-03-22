@@ -181,9 +181,9 @@ export default function UploadPage() {
           </h1>
 
           <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Upload your carer documents and let AI instantly verify HIQA compliance.
+            Upload your carer documents and let AI instantly verify HSE compliance.
             <br />
-            <span className="text-blue-600 font-semibold">From 45 minutes to 5 minutes per carer file.</span>
+            <span className="text-blue-600 font-semibold">From 45 minutes to 5 minutes per carer audit.</span>
           </p>
         </motion.div>
 
@@ -252,7 +252,7 @@ export default function UploadPage() {
                   Demo Mode
                 </GlassCardTitle>
                 <GlassCardDescription>
-                  Load sample data to see AuditReady in action with 8 pre-analyzed documents
+                  Load sample data with 5 carers at different HSE compliance tiers
                 </GlassCardDescription>
               </GlassCardHeader>
               <GlassCardContent>
@@ -346,9 +346,9 @@ export default function UploadPage() {
                 >
                   <Shield className="w-7 h-7 text-purple-600" />
                 </motion.div>
-                <h3 className="font-bold text-gray-900 mb-2 text-lg">HIQA 2025-2026 Ready</h3>
+                <h3 className="font-bold text-gray-900 mb-2 text-lg">HSE Audit V3.5 Ready</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  Built for upcoming home support regulations
+                  10 sections, 50+ questions, 5-tier scoring
                 </p>
               </GlassCardContent>
             </GlassCard>

@@ -1,10 +1,11 @@
-import { StorageData, ExtractedDocument, Carer } from '@/types';
-import { groupDocumentsByPerson } from './compliance-rules';
+import { StorageData, ExtractedDocument, Carer, CorrectiveAction } from '@/types';
+import { groupDocumentsByPerson, generateCorrectiveActions } from './compliance-rules';
 import { encryptData, decryptData, isEncryptionAvailable } from './encryption';
 import { logAuditEvent } from './audit-log';
+import { getDemoCarerConditions } from './demo-data';
 
 const STORAGE_KEY = 'auditready_data';
-const STORAGE_VERSION = '1.0.0';
+const STORAGE_VERSION = '2.0.0';
 const ENCRYPTED_FLAG = 'auditready_encrypted';
 
 /**
@@ -21,29 +22,25 @@ export async function getStorageData(): Promise<StorageData> {
       return createEmptyStorage();
     }
 
-    // Check if data is encrypted
     const isEncrypted = localStorage.getItem(ENCRYPTED_FLAG) === 'true';
 
     let jsonData: string;
     if (isEncrypted && isEncryptionAvailable()) {
       try {
         jsonData = await decryptData(rawData);
-      } catch (error) {
-        console.error('Failed to decrypt data:', error);
-        // If decryption fails, user may have cleared session
-        // Show error and return empty storage
+      } catch {
+        console.error('Failed to decrypt data');
         return createEmptyStorage();
       }
     } else {
-      // Data is not encrypted (legacy or encryption unavailable)
       jsonData = rawData;
     }
 
     const parsed = JSON.parse(jsonData) as StorageData;
 
-    // Version check for future migrations
-    if (parsed.version !== STORAGE_VERSION) {
-      console.warn('Storage version mismatch, may need migration');
+    // Migration: add correctiveActions if missing
+    if (!parsed.correctiveActions) {
+      parsed.correctiveActions = [];
     }
 
     return parsed;
@@ -64,12 +61,10 @@ export async function saveStorageData(data: StorageData): Promise<void> {
 
     let dataToStore: string;
     if (isEncryptionAvailable()) {
-      // Encrypt data before storing
       dataToStore = await encryptData(jsonData);
       localStorage.setItem(ENCRYPTED_FLAG, 'true');
     } else {
-      // Encryption not available, store unencrypted (with warning)
-      console.warn('⚠️ Encryption not available - storing data unencrypted');
+      console.warn('Encryption not available — storing data unencrypted');
       dataToStore = jsonData;
       localStorage.setItem(ENCRYPTED_FLAG, 'false');
     }
@@ -82,23 +77,32 @@ export async function saveStorageData(data: StorageData): Promise<void> {
 }
 
 /**
- * Add documents and recalculate carers
+ * Add documents and recalculate carers + corrective actions
  */
 export async function addDocuments(documents: ExtractedDocument[]): Promise<StorageData> {
   const current = await getStorageData();
   const allDocuments = [...current.documents, ...documents];
-  const carers = groupDocumentsByPerson(allDocuments);
+
+  // Use demo conditions if available
+  const conditionsMap = getDemoCarerConditions();
+  const carers = groupDocumentsByPerson(allDocuments, conditionsMap);
+
+  // Auto-generate corrective actions from gaps
+  const correctiveActions: CorrectiveAction[] = [];
+  carers.forEach(carer => {
+    correctiveActions.push(...generateCorrectiveActions(carer));
+  });
 
   const newData: StorageData = {
     documents: allDocuments,
     carers,
+    correctiveActions,
     lastUpdated: new Date().toISOString(),
     version: STORAGE_VERSION,
   };
 
   await saveStorageData(newData);
 
-  // Log audit event for each document added
   for (const doc of documents) {
     await logAuditEvent('DOCUMENT_UPLOADED', `Document uploaded: ${doc.fileName}`, {
       dataSubject: doc.personName,
@@ -138,38 +142,60 @@ export async function getCarerById(id: string): Promise<Carer | undefined> {
 }
 
 /**
- * Clear all stored data (including encryption key)
+ * Get all corrective actions
+ */
+export async function getCorrectiveActions(): Promise<CorrectiveAction[]> {
+  const data = await getStorageData();
+  return data.correctiveActions;
+}
+
+/**
+ * Update a corrective action status
+ */
+export async function updateCorrectiveAction(
+  id: string,
+  updates: Partial<Pick<CorrectiveAction, 'status' | 'assignedTo' | 'deadline' | 'notes'>>
+): Promise<void> {
+  const data = await getStorageData();
+  const action = data.correctiveActions.find(a => a.id === id);
+  if (!action) return;
+
+  Object.assign(action, updates, { updatedAt: new Date().toISOString() });
+  if (updates.status === 'resolved') {
+    action.resolvedAt = new Date().toISOString();
+  }
+
+  await saveStorageData(data);
+}
+
+/**
+ * Clear all stored data
  */
 export async function clearStorage(): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
-    // Log before clearing
     await logAuditEvent('DATA_CLEARED', 'All application data cleared by user');
-
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(ENCRYPTED_FLAG);
-    // Note: Encryption key is in sessionStorage and will be cleared separately if needed
   } catch (error) {
     console.error('Failed to clear storage:', error);
   }
 }
 
 /**
- * Check if demo data is loaded
+ * Check if data is loaded
  */
 export async function hasDemoData(): Promise<boolean> {
   const data = await getStorageData();
   return data.documents.length > 0;
 }
 
-/**
- * Create empty storage structure
- */
 function createEmptyStorage(): StorageData {
   return {
     documents: [],
     carers: [],
+    correctiveActions: [],
     lastUpdated: new Date().toISOString(),
     version: STORAGE_VERSION,
   };
@@ -181,7 +207,6 @@ function createEmptyStorage(): StorageData {
 export async function exportStorageData(): Promise<string> {
   const data = await getStorageData();
 
-  // Log export action
   await logAuditEvent('DATA_EXPORTED', 'Application data exported', {
     details: {
       documentCount: data.documents.length,

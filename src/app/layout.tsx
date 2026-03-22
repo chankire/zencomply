@@ -11,12 +11,12 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "Right at Home - Compliance Portal",
-  description: "AI-powered compliance management for Right at Home Ireland. HIQA 2025-2026 ready with automated document analysis and audit preparation.",
-  keywords: ["HIQA", "compliance", "healthcare", "Ireland", "Right at Home", "home care", "carers", "training certificates"],
-  authors: [{ name: "AuditReady" }],
+  description: "AI-powered compliance management for Right at Home Ireland. HSE Audit Tool V3.5 ready with automated document analysis and audit preparation.",
+  keywords: ["HSE", "compliance", "healthcare", "Ireland", "Right at Home", "home care", "carers", "audit tool"],
+  authors: [{ name: "ZenComplyAI" }],
   openGraph: {
     title: "Right at Home - Compliance Portal",
-    description: "AI-powered compliance management for Right at Home Ireland. HIQA 2025-2026 ready.",
+    description: "AI-powered compliance management for Right at Home Ireland. HSE Audit Tool V3.5 ready.",
     type: "website",
   },
 };
