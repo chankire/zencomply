@@ -160,3 +160,36 @@ npm run lint       # ESLint
 - Corrective action email workflow
 - Multi-branch / org hierarchy dashboard
 - HIQA compliance framework
+
+---
+
+## Commercial Strategy
+
+**First customer:** Right at Home Ireland (franchise home care provider, ~2,000 carers nationally across ~60 branches). Director is both customer #1 and the door-opener to the wider Irish home care industry.
+
+**Pilot deal for Right at Home:** €299/month flat for first 6 months + €1,500–€2,500 one-time onboarding fee. After 6 months, migrate to annual per-carer pricing.
+
+**Full pricing model — Annual per-carer licence:**
+
+| Tier | Carers | Annual per carer | Annual Total |
+|------|--------|-----------------|--------------|
+| Pilot | Up to 50 | €60/carer/year | €3,000 max |
+| Growth | 51–200 | €48/carer/year | up to €9,600 |
+| Scale | 201–500 | €36/carer/year | up to €18,000 |
+| National | 500+ | €28/carer/year | negotiated |
+
+**Why annual (not monthly):** HSE audits are annual. Monthly billing creates "why am I paying this month, nothing happened" objections. Annual aligns with their budget cycle.
+
+**Why per-carer (not flat fee):** Revenue grows automatically as the customer hires more carers.
+
+**Planned add-ons (introduce post-pilot):**
+- Expiry alert emails: +€99/month (introduce Month 2)
+- Corrective action email workflow: +€149/month (Month 4)
+- Multi-branch rollout: +€500 setup/branch (Month 3)
+- HSE Inspector-ready report pack: €299/audit prep season
+- HIQA framework module: +€2,000/year
+- SharePoint / API integration: €3,000–€5,000 setup (Year 2)
+
+**Target expansion:** Home Instead, Bluebird Care, Comfort Keepers, private home care agencies in Meath/Dublin. All operate under the same HSE framework — same product, no changes needed.
+
+**Strategy:** Get Right at Home live → build joint case study → ask director for 3 warm introductions → price everyone else at full rate. Right at Home gets founder rate for life.
