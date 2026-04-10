@@ -3,10 +3,29 @@ import { groupDocumentsByPerson, generateCorrectiveActions } from './compliance-
 import { encryptData, decryptData, isEncryptionAvailable } from './encryption';
 import { logAuditEvent } from './audit-log';
 import { getDemoCarerConditions } from './demo-data';
+import { getCurrentUser } from './demo-auth';
 
-const STORAGE_KEY = 'auditready_data';
 const STORAGE_VERSION = '2.0.0';
-const ENCRYPTED_FLAG = 'auditready_encrypted';
+
+/**
+ * Returns localStorage keys scoped to the current user.
+ * Demo admin → legacy keys (preserves existing demo data).
+ * Registered users → email-namespaced keys (data isolation per account).
+ */
+function getStorageKeys(): { dataKey: string; encryptedFlag: string } {
+  if (typeof window === 'undefined') {
+    return { dataKey: 'auditready_data', encryptedFlag: 'auditready_encrypted' };
+  }
+  const user = getCurrentUser();
+  if (!user || user.isDemo) {
+    return { dataKey: 'auditready_data', encryptedFlag: 'auditready_encrypted' };
+  }
+  const safeEmail = user.email.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+  return {
+    dataKey: `zencomplyai_data_${safeEmail}`,
+    encryptedFlag: `zencomplyai_enc_${safeEmail}`,
+  };
+}
 
 /**
  * Get all data from localStorage (with decryption)
@@ -17,12 +36,13 @@ export async function getStorageData(): Promise<StorageData> {
   }
 
   try {
-    const rawData = localStorage.getItem(STORAGE_KEY);
+    const { dataKey, encryptedFlag } = getStorageKeys();
+    const rawData = localStorage.getItem(dataKey);
     if (!rawData) {
       return createEmptyStorage();
     }
 
-    const isEncrypted = localStorage.getItem(ENCRYPTED_FLAG) === 'true';
+    const isEncrypted = localStorage.getItem(encryptedFlag) === 'true';
 
     let jsonData: string;
     if (isEncrypted && isEncryptionAvailable()) {
@@ -57,19 +77,20 @@ export async function saveStorageData(data: StorageData): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
+    const { dataKey, encryptedFlag } = getStorageKeys();
     const jsonData = JSON.stringify(data);
 
     let dataToStore: string;
     if (isEncryptionAvailable()) {
       dataToStore = await encryptData(jsonData);
-      localStorage.setItem(ENCRYPTED_FLAG, 'true');
+      localStorage.setItem(encryptedFlag, 'true');
     } else {
       console.warn('Encryption not available — storing data unencrypted');
       dataToStore = jsonData;
-      localStorage.setItem(ENCRYPTED_FLAG, 'false');
+      localStorage.setItem(encryptedFlag, 'false');
     }
 
-    localStorage.setItem(STORAGE_KEY, dataToStore);
+    localStorage.setItem(dataKey, dataToStore);
   } catch (error) {
     console.error('Failed to save storage data:', error);
     throw new Error('Failed to save data. Storage may be full.');
@@ -175,9 +196,10 @@ export async function clearStorage(): Promise<void> {
   if (typeof window === 'undefined') return;
 
   try {
+    const { dataKey, encryptedFlag } = getStorageKeys();
     await logAuditEvent('DATA_CLEARED', 'All application data cleared by user');
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(ENCRYPTED_FLAG);
+    localStorage.removeItem(dataKey);
+    localStorage.removeItem(encryptedFlag);
   } catch (error) {
     console.error('Failed to clear storage:', error);
   }

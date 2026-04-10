@@ -14,6 +14,7 @@ import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
 import { storeFileForPreview } from '@/lib/file-store';
 import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
+import { isDemoUser } from '@/lib/demo-auth';
 
 export default function UploadPage() {
   const router = useRouter();
@@ -24,10 +25,12 @@ export default function UploadPage() {
   const [hasExistingData, setHasExistingData] = useState(false);
   const [showDemoWarning, setShowDemoWarning] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [isDemo, setIsDemo] = useState(false);
 
-  // Check for existing data on mount
+  // Check for existing data and user type on mount
   useEffect(() => {
     hasDemoData().then(setHasExistingData);
+    setIsDemo(isDemoUser());
   }, []);
 
   const processFiles = useCallback(async (selectedFiles: File[]) => {
@@ -302,61 +305,87 @@ export default function UploadPage() {
             </motion.div>
           )}
 
-          {/* Demo data section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <GlassCard className="border-2 border-dashed border-emerald-300/50 bg-gradient-to-br from-emerald-50/50 to-white/50">
-              <GlassCardHeader>
-                <GlassCardTitle className="flex items-center gap-2">
-                  <Database className="w-5 h-5 text-emerald-600" />
-                  Demo Mode
-                </GlassCardTitle>
-                <GlassCardDescription>
-                  Load sample data with 5 carers at different HSE compliance tiers
-                </GlassCardDescription>
-              </GlassCardHeader>
-              <GlassCardContent>
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={handleLoadDemoData}
-                    disabled={isLoadingDemo}
-                    size="lg"
-                    className="gap-2"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    {isLoadingDemo ? 'Loading...' : 'Load Demo Data'}
-                  </Button>
+          {/* Demo data section — visible to demo admin only */}
+          {isDemo && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+            >
+              <GlassCard className="border-2 border-dashed border-emerald-300/50 bg-gradient-to-br from-emerald-50/50 to-white/50">
+                <GlassCardHeader>
+                  <GlassCardTitle className="flex items-center gap-2">
+                    <Database className="w-5 h-5 text-emerald-600" />
+                    Demo Mode
+                  </GlassCardTitle>
+                  <GlassCardDescription>
+                    Load sample data with 5 carers at different HSE compliance tiers
+                  </GlassCardDescription>
+                </GlassCardHeader>
+                <GlassCardContent>
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      variant="outline"
+                      onClick={handleLoadDemoData}
+                      disabled={isLoadingDemo}
+                      size="lg"
+                      className="gap-2"
+                    >
+                      <Sparkles className="w-4 h-4" />
+                      {isLoadingDemo ? 'Loading...' : 'Load Demo Data'}
+                    </Button>
 
-                  {hasData && (
-                    <>
-                      <Button
-                        variant="outline"
-                        onClick={handleViewDashboard}
-                        size="lg"
-                        className="gap-2"
-                      >
-                        <ArrowRight className="w-4 h-4" />
-                        Go to Dashboard
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        onClick={handleClearData}
-                        size="lg"
-                        className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                        Clear Data
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </GlassCardContent>
-            </GlassCard>
-          </motion.div>
+                    {hasData && (
+                      <>
+                        <Button
+                          variant="outline"
+                          onClick={handleViewDashboard}
+                          size="lg"
+                          className="gap-2"
+                        >
+                          <ArrowRight className="w-4 h-4" />
+                          Go to Dashboard
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          onClick={handleClearData}
+                          size="lg"
+                          className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          Clear Data
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </GlassCardContent>
+              </GlassCard>
+            </motion.div>
+          )}
+
+          {/* Go to dashboard shortcut for real users with existing data */}
+          {!isDemo && hasData && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="flex justify-center gap-3"
+            >
+              <Button variant="outline" onClick={handleViewDashboard} size="lg" className="gap-2">
+                <ArrowRight className="w-4 h-4" />
+                Go to Dashboard
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={handleClearData}
+                size="lg"
+                className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                Clear Data
+              </Button>
+            </motion.div>
+          )}
 
           {/* Features */}
           <motion.div

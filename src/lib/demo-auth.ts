@@ -1,11 +1,12 @@
 /**
- * Demo Authentication System
+ * Authentication System
  *
- * Simple authentication for demo purposes.
- * In production, this would be replaced with a proper auth system (NextAuth, Clerk, etc.)
+ * Supports two account types:
+ * 1. Demo admin (admin@zencomplyai.com) — pre-loaded demo data, for internal use
+ * 2. Self-registered users — clean slate, data namespaced to their email
  */
 
-// Demo credentials - in production these would be in a secure database
+// Demo credentials — internal use only
 const DEMO_CREDENTIALS = {
   email: 'admin@zencomplyai.com',
   password: 'ZenComply2025',
@@ -14,16 +15,19 @@ const DEMO_CREDENTIALS = {
     email: 'admin@zencomplyai.com',
     role: 'admin',
     organization: 'ZenComplyAI',
+    isDemo: true,
   },
 };
 
 const AUTH_SESSION_KEY = 'zencomplyai_demo_session';
+const USERS_STORAGE_KEY = 'zencomplyai_registered_users';
 
 export interface DemoUser {
   name: string;
   email: string;
   role: string;
   organization: string;
+  isDemo?: boolean;
 }
 
 export interface AuthSession {
@@ -32,97 +36,213 @@ export interface AuthSession {
   expiresAt: string;
 }
 
-/**
- * Validate demo credentials
- */
-export function validateCredentials(email: string, password: string): boolean {
-  return (
-    email.toLowerCase() === DEMO_CREDENTIALS.email.toLowerCase() &&
-    password === DEMO_CREDENTIALS.password
-  );
+interface RegisteredUser {
+  name: string;
+  email: string;
+  organization: string;
+  passwordObf: string; // btoa-obfuscated password
+  createdAt: string;
 }
 
-/**
- * Login with demo credentials
- */
-export function demoLogin(email: string, password: string): { success: boolean; user?: DemoUser; error?: string } {
-  if (!validateCredentials(email, password)) {
-    return { success: false, error: 'Invalid email or password' };
+// ============================================================================
+// Registered user storage (unencrypted — passwords are obfuscated, not sensitive
+// data. Actual carer/document data is AES-256-GCM encrypted separately.)
+// ============================================================================
+
+function getRegisteredUsers(): RegisteredUser[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(USERS_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as RegisteredUser[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRegisteredUsers(users: RegisteredUser[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+}
+
+function obfuscate(password: string, email: string): string {
+  return btoa(password + '::' + email.toLowerCase());
+}
+
+// ============================================================================
+// Registration
+// ============================================================================
+
+export interface RegisterResult {
+  success: boolean;
+  user?: DemoUser;
+  error?: string;
+}
+
+export function registerUser(
+  name: string,
+  organization: string,
+  email: string,
+  password: string
+): RegisterResult {
+  const emailNorm = email.trim().toLowerCase();
+
+  // Cannot use the reserved demo email
+  if (emailNorm === DEMO_CREDENTIALS.email.toLowerCase()) {
+    return { success: false, error: 'This email address is not available.' };
   }
 
+  const existing = getRegisteredUsers();
+  if (existing.some(u => u.email === emailNorm)) {
+    return { success: false, error: 'An account with this email already exists.' };
+  }
+
+  const newUser: RegisteredUser = {
+    name: name.trim(),
+    email: emailNorm,
+    organization: organization.trim(),
+    passwordObf: obfuscate(password, emailNorm),
+    createdAt: new Date().toISOString(),
+  };
+
+  saveRegisteredUsers([...existing, newUser]);
+
+  const demoUser: DemoUser = {
+    name: newUser.name,
+    email: newUser.email,
+    role: 'user',
+    organization: newUser.organization,
+    isDemo: false,
+  };
+
   const session: AuthSession = {
-    user: DEMO_CREDENTIALS.user,
+    user: demoUser,
     loginTime: new Date().toISOString(),
-    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(), // 24 hours
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
   };
 
   if (typeof window !== 'undefined') {
     sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
   }
 
-  return { success: true, user: DEMO_CREDENTIALS.user };
+  return { success: true, user: demoUser };
 }
 
-/**
- * Check if user is logged in
- */
+// ============================================================================
+// Login — checks demo credentials then registered users
+// ============================================================================
+
+export function demoLogin(
+  email: string,
+  password: string
+): { success: boolean; user?: DemoUser; error?: string } {
+  const emailNorm = email.trim().toLowerCase();
+
+  // Check demo credentials first
+  if (
+    emailNorm === DEMO_CREDENTIALS.email.toLowerCase() &&
+    password === DEMO_CREDENTIALS.password
+  ) {
+    const session: AuthSession = {
+      user: DEMO_CREDENTIALS.user,
+      loginTime: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    };
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    }
+    return { success: true, user: DEMO_CREDENTIALS.user };
+  }
+
+  // Check registered users
+  const users = getRegisteredUsers();
+  const match = users.find(
+    u => u.email === emailNorm && u.passwordObf === obfuscate(password, emailNorm)
+  );
+
+  if (!match) {
+    return { success: false, error: 'Invalid email or password' };
+  }
+
+  const demoUser: DemoUser = {
+    name: match.name,
+    email: match.email,
+    role: 'user',
+    organization: match.organization,
+    isDemo: false,
+  };
+
+  const session: AuthSession = {
+    user: demoUser,
+    loginTime: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  };
+
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  }
+
+  return { success: true, user: demoUser };
+}
+
+// ============================================================================
+// Session helpers
+// ============================================================================
+
 export function isAuthenticated(): boolean {
   if (typeof window === 'undefined') return false;
-
   const sessionData = sessionStorage.getItem(AUTH_SESSION_KEY);
   if (!sessionData) return false;
-
   try {
     const session: AuthSession = JSON.parse(sessionData);
-    const now = new Date();
-    const expiresAt = new Date(session.expiresAt);
-
-    return now < expiresAt;
+    return new Date() < new Date(session.expiresAt);
   } catch {
     return false;
   }
 }
 
-/**
- * Get current user
- */
 export function getCurrentUser(): DemoUser | null {
   if (typeof window === 'undefined') return null;
-
   const sessionData = sessionStorage.getItem(AUTH_SESSION_KEY);
   if (!sessionData) return null;
-
   try {
     const session: AuthSession = JSON.parse(sessionData);
-    const now = new Date();
-    const expiresAt = new Date(session.expiresAt);
-
-    if (now >= expiresAt) {
+    if (new Date() >= new Date(session.expiresAt)) {
       demoLogout();
       return null;
     }
-
     return session.user;
   } catch {
     return null;
   }
 }
 
-/**
- * Logout
- */
 export function demoLogout(): void {
   if (typeof window !== 'undefined') {
     sessionStorage.removeItem(AUTH_SESSION_KEY);
   }
 }
 
-/**
- * Get demo credentials for display
- */
 export function getDemoCredentials(): { email: string; password: string } {
-  return {
-    email: DEMO_CREDENTIALS.email,
-    password: DEMO_CREDENTIALS.password,
-  };
+  return { email: DEMO_CREDENTIALS.email, password: DEMO_CREDENTIALS.password };
+}
+
+/** Returns true only for the internal demo admin account */
+export function isDemoUser(): boolean {
+  const user = getCurrentUser();
+  return user?.isDemo === true;
+}
+
+/** Validates credentials without creating a session (used internally) */
+export function validateCredentials(email: string, password: string): boolean {
+  const emailNorm = email.trim().toLowerCase();
+  if (
+    emailNorm === DEMO_CREDENTIALS.email.toLowerCase() &&
+    password === DEMO_CREDENTIALS.password
+  ) {
+    return true;
+  }
+  const users = getRegisteredUsers();
+  return users.some(
+    u => u.email === emailNorm && u.passwordObf === obfuscate(password, emailNorm)
+  );
 }
