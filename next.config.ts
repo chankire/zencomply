@@ -16,7 +16,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline'", // unsafe-inline needed for Tailwind
               "img-src 'self' data: blob:",
               "font-src 'self' data:",
-              "connect-src 'self' https://api.anthropic.com", // Allow Anthropic API
+              "connect-src 'self' https://api.anthropic.com https://login.microsoftonline.com https://graph.microsoft.com", // Allow Anthropic API + Microsoft
               "frame-ancestors 'none'", // Prevent clickjacking
               "base-uri 'self'",
               "form-action 'self'",

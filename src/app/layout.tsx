@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { AuthGuard } from "@/components/AuthGuard";
+import { Providers } from "@/components/Providers";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -29,10 +30,12 @@ export default function RootLayout({
   return (
     <html lang="en" className="scroll-smooth">
       <body className={`${inter.variable} font-sans antialiased min-h-screen bg-slate-50`}>
-        <AuthGuard>
-          {children}
-        </AuthGuard>
-        <PrivacyNotice />
+        <Providers>
+          <AuthGuard>
+            {children}
+          </AuthGuard>
+          <PrivacyNotice />
+        </Providers>
       </body>
     </html>
   );

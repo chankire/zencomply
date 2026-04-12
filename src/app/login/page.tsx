@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Shield, Lock, Mail, Eye, EyeOff, ArrowRight, User, Building2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { signIn } from 'next-auth/react';
 import { demoLogin, registerUser, isAuthenticated, getDemoCredentials } from '@/lib/demo-auth';
 
 type Mode = 'login' | 'register';
@@ -31,7 +32,14 @@ export default function LoginPage() {
   const [regError, setRegError] = useState('');
   const [isRegLoading, setIsRegLoading] = useState(false);
 
+  const [isMsLoading, setIsMsLoading] = useState(false);
   const demoCredentials = getDemoCredentials();
+
+  const handleMicrosoftSignIn = async () => {
+    setIsMsLoading(true);
+    await signIn('microsoft-entra-id', { callbackUrl: '/auth/microsoft-callback' });
+    // page will redirect — no need to reset loading state
+  };
 
   useEffect(() => {
     if (isAuthenticated()) {
@@ -124,6 +132,41 @@ export default function LoginPage() {
           className="glass-card-dark"
         >
           <div className="p-6 sm:p-8">
+            {/* Microsoft SSO — primary CTA for enterprise users */}
+            {process.env.NEXT_PUBLIC_MICROSOFT_SSO_ENABLED === 'true' && (
+              <div className="mb-5">
+                <button
+                  onClick={handleMicrosoftSignIn}
+                  disabled={isMsLoading}
+                  className="w-full flex items-center justify-center gap-3 h-12 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm shadow-md transition-all duration-200 disabled:opacity-60"
+                >
+                  {isMsLoading ? (
+                    <motion.div
+                      animate={{ rotate: 360 }}
+                      transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
+                      className="w-5 h-5 border-2 border-slate-300 border-t-blue-600 rounded-full"
+                    />
+                  ) : (
+                    <>
+                      {/* Microsoft logo SVG */}
+                      <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+                        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+                        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+                        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+                      </svg>
+                      Sign in with Microsoft
+                    </>
+                  )}
+                </button>
+                <div className="flex items-center gap-3 mt-4 mb-2">
+                  <div className="flex-1 h-px bg-slate-700/50" />
+                  <span className="text-xs text-slate-500">or continue with email</span>
+                  <div className="flex-1 h-px bg-slate-700/50" />
+                </div>
+              </div>
+            )}
+
             {/* Mode tabs */}
             <div className="flex rounded-xl bg-slate-800/60 p-1 mb-6">
               {(['login', 'register'] as Mode[]).map(m => (

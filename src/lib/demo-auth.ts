@@ -232,6 +232,56 @@ export function isDemoUser(): boolean {
   return user?.isDemo === true;
 }
 
+/**
+ * Create a ZenComplyAI session from a verified Microsoft identity.
+ * Called after NextAuth completes OAuth — no password needed (Microsoft vouched for them).
+ */
+export function loginWithMicrosoft(
+  name: string,
+  email: string,
+  organization: string
+): { success: boolean; user?: DemoUser; error?: string } {
+  const emailNorm = email.trim().toLowerCase();
+
+  // Do not allow the reserved demo admin email via Microsoft SSO
+  if (emailNorm === DEMO_CREDENTIALS.email.toLowerCase()) {
+    return { success: false, error: 'This email is reserved.' };
+  }
+
+  const demoUser: DemoUser = {
+    name: name.trim() || emailNorm,
+    email: emailNorm,
+    role: 'user',
+    organization: organization.trim() || 'Your Organisation',
+    isDemo: false,
+  };
+
+  // Auto-register if first time (so their storage namespace exists)
+  const existing = getRegisteredUsers();
+  if (!existing.some(u => u.email === emailNorm)) {
+    const newUser: RegisteredUser = {
+      name: demoUser.name,
+      email: emailNorm,
+      organization: demoUser.organization,
+      passwordObf: '', // no password — Microsoft handles auth
+      createdAt: new Date().toISOString(),
+    };
+    saveRegisteredUsers([...existing, newUser]);
+  }
+
+  const session: AuthSession = {
+    user: demoUser,
+    loginTime: new Date().toISOString(),
+    expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+  };
+
+  if (typeof window !== 'undefined') {
+    sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  }
+
+  return { success: true, user: demoUser };
+}
+
 /** Validates credentials without creating a session (used internally) */
 export function validateCredentials(email: string, password: string): boolean {
   const emailNorm = email.trim().toLowerCase();
