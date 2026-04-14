@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
               "img-src 'self' data: blob:",
               "font-src 'self' data:",
               "connect-src 'self' https://api.anthropic.com https://login.microsoftonline.com https://graph.microsoft.com", // Allow Anthropic API + Microsoft
+              "frame-src 'self' blob:", // Allow blob: URLs for in-app PDF preview (data: blocked by Chrome)
               "frame-ancestors 'none'", // Prevent clickjacking
               "base-uri 'self'",
               "form-action 'self'",

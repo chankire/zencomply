@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Carer, ExtractedDocument } from '@/types';
 import { HSESectionCard } from './HSESectionCard';
 import { HSETierBadge } from './HSETierBadge';
@@ -15,7 +15,32 @@ interface CarerComplianceViewProps {
 
 export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
   const [previewDoc, setPreviewDoc] = useState<{ doc: ExtractedDocument; dataUrl: string; mimeType: string } | null>(null);
+  const blobUrlRef = useRef<string | null>(null);
   const summary = getComplianceSummary(carer);
+
+  // Convert data URL → blob URL for PDFs (Chrome blocks data: URLs in iframes)
+  const previewSrc = previewDoc
+    ? previewDoc.mimeType === 'application/pdf'
+      ? (() => {
+          // Revoke previous blob URL to avoid memory leaks
+          if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+          const [, base64] = previewDoc.dataUrl.split(',');
+          const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+          const blob = new Blob([bytes], { type: 'application/pdf' });
+          const url = URL.createObjectURL(blob);
+          blobUrlRef.current = url;
+          return url;
+        })()
+      : previewDoc.dataUrl
+    : null;
+
+  // Clean up blob URL when modal closes
+  useEffect(() => {
+    if (!previewDoc && blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current);
+      blobUrlRef.current = null;
+    }
+  }, [previewDoc]);
 
   const handlePreview = (doc: ExtractedDocument) => {
     const stored = getStoredFile(doc.id);
@@ -277,7 +302,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
                 />
               ) : previewDoc.mimeType === 'application/pdf' ? (
                 <iframe
-                  src={previewDoc.dataUrl}
+                  src={previewSrc ?? ''}
                   className="w-full h-[65vh] rounded-lg border"
                   title={previewDoc.doc.documentTypeDisplay}
                 />
