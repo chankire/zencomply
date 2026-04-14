@@ -269,7 +269,7 @@ export default function DashboardPage() {
                 HSE Audit Tool V3.5 — Compliance Notes
               </h3>
               <ul className="text-sm text-emerald-700 space-y-2 leading-relaxed">
-                <li>- 10 sections, 50+ questions mapped 1:1 to the HSE Audit Tool</li>
+                <li>- 8 scored sections mapped 1:1 to the HSE Audit Tool (Sections 6 & 8 tracked at organisation level)</li>
                 <li>- 5-tier scoring: Fully Compliant (green) to Critically Non-Compliant (black)</li>
                 <li>- Garda Vetting re-vetting required every 3 years per National Vetting Bureau Acts</li>
                 <li>- Conditional requirements: vehicle docs, dementia care, children first, police clearance for lived abroad</li>

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Carer, ExtractedDocument } from '@/types';
 import { HSESectionCard } from './HSESectionCard';
 import { HSETierBadge } from './HSETierBadge';
-import { getHSETierColor, getComplianceSummary } from '@/lib/compliance-rules';
+import { getHSETierColor, getComplianceSummary, EXCLUDED_HSE_SECTION_NUMBERS } from '@/lib/compliance-rules';
 import { getStoredFile } from '@/lib/file-store';
 import { AlertTriangle, Download, Eye, FileText, X, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,9 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
     a.download = stored.fileName;
     a.click();
   };
+
+  // Only count scored sections (exclude 6 & 8)
+  const scoredSections = carer.sectionScores.filter(s => !EXCLUDED_HSE_SECTION_NUMBERS.includes(s.sectionNumber));
 
   return (
     <div className="space-y-4">
@@ -69,13 +72,13 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
           </div>
           <div>
             <p className="text-lg font-bold text-green-600">
-              {carer.sectionScores.filter(s => s.tier === 'green').length}
+              {scoredSections.filter(s => s.tier === 'green').length}
             </p>
             <p className="text-xs text-slate-500">Sections OK</p>
           </div>
           <div>
             <p className="text-lg font-bold text-red-600">
-              {carer.sectionScores.filter(s => s.tier !== 'green' && s.percentage < 100).length}
+              {scoredSections.filter(s => s.percentage < 100).length}
             </p>
             <p className="text-xs text-slate-500">Gaps</p>
           </div>
@@ -220,9 +223,9 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
         </div>
       )}
 
-      {/* 10 sections */}
+      {/* HSE Scored Sections (sections 6 & 8 excluded — tracked at org level) */}
       <div className="space-y-2">
-        {carer.sectionScores.map(score => (
+        {scoredSections.map(score => (
           <HSESectionCard
             key={score.sectionNumber}
             score={score}

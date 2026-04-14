@@ -175,7 +175,7 @@ export async function analyzeDocument(
   carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
   const hintNote = carerNameHint
-    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    ? `\n\nCARER NAME HINT: The upload folder is named "${carerNameHint}". EXTRACTION PRIORITY: Always extract personName directly from the document content first — from printed name fields, signature blocks, certificate holder sections, or any text on the document. Only use this folder name as personName if the document contains absolutely no readable person name (field is blank, obscured, or entirely absent).`
     : '';
   const response = await anthropic.messages.create({
     model: 'claude-sonnet-4-20250514',
@@ -213,7 +213,7 @@ export async function analyzeDocumentPDF(
   carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
   const hintNote = carerNameHint
-    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    ? `\n\nCARER NAME HINT: The upload folder is named "${carerNameHint}". EXTRACTION PRIORITY: Always extract personName directly from the document content first — from printed name fields, signature blocks, certificate holder sections, or any text on the document. Only use this folder name as personName if the document contains absolutely no readable person name (field is blank, obscured, or entirely absent).`
     : '';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const content: any[] = [
@@ -253,7 +253,7 @@ export async function analyzeDocumentText(
   carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
   const hintNote = carerNameHint
-    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    ? `\n\nCARER NAME HINT: The upload folder is named "${carerNameHint}". EXTRACTION PRIORITY: Always extract personName directly from the document content first — from printed name fields, signature blocks, certificate holder sections, or any text on the document. Only use this folder name as personName if the document contains absolutely no readable person name (field is blank, obscured, or entirely absent).`
     : '';
   let processedText = textContent;
   if (textContent.length > MAX_TEXT_LENGTH) {

@@ -551,7 +551,7 @@ export function getComplianceSummary(carer: Carer): { headline: string; detail: 
   if (tier === 'green') {
     return {
       headline: 'Fully Compliant — Audit Ready',
-      detail: `All 10 HSE audit sections are fully documented and current. ${carer.documents.length} documents on file. This carer would pass an HSE inspection today with no findings.`,
+      detail: `All scored HSE audit sections are fully documented and current. ${carer.documents.length} documents on file. This carer would pass an HSE inspection today with no findings.`,
     };
   }
   if (tier === 'yellow') {

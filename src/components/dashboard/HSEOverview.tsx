@@ -1,7 +1,7 @@
 'use client';
 
 import { ComplianceMetrics as Metrics, Carer } from '@/types';
-import { getHSETierBgClass, getHSETierLabel, getHSETierColor } from '@/lib/compliance-rules';
+import { getHSETierLabel, getHSETierColor, EXCLUDED_HSE_SECTION_NUMBERS } from '@/lib/compliance-rules';
 import { HSETierBadge } from './HSETierBadge';
 import { cn } from '@/lib/utils';
 
@@ -11,9 +11,10 @@ interface HSEOverviewProps {
 }
 
 export function HSEOverview({ metrics, carers }: HSEOverviewProps) {
-  // Aggregate section scores across all carers
+  // Aggregate section scores across all carers — exclude sections 6 & 8 (org-level / tracked elsewhere)
   const sectionAverages = Array.from({ length: 10 }, (_, i) => {
     const sectionNum = i + 1;
+    if (EXCLUDED_HSE_SECTION_NUMBERS.includes(sectionNum)) return null;
     const scores = carers
       .map(c => c.sectionScores.find(s => s.sectionNumber === sectionNum))
       .filter(Boolean);
@@ -22,7 +23,7 @@ export function HSEOverview({ metrics, carers }: HSEOverviewProps) {
 
     const avg = Math.round(scores.reduce((sum, s) => sum + s!.percentage, 0) / scores.length);
     return { sectionNumber: sectionNum, sectionName: scores[0]!.sectionName, avgPercentage: avg };
-  });
+  }).filter(Boolean) as { sectionNumber: number; sectionName: string; avgPercentage: number }[];
 
   const tierCounts = {
     green: carers.filter(c => c.hseTier === 'green').length,
@@ -105,25 +106,35 @@ export function HSEOverview({ metrics, carers }: HSEOverviewProps) {
 
       {/* Section progress bars */}
       <div className="p-6 rounded-xl bg-white border shadow-sm">
-        <h3 className="text-sm font-medium text-slate-500 mb-4">HSE Audit Sections — Organisation Average</h3>
-        <div className="space-y-3">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="text-sm font-semibold text-slate-700">HSE Audit Sections — Organisation Average</h3>
+          <span className="text-xs text-slate-400 font-medium">{sectionAverages.length} scored sections</span>
+        </div>
+        <div className="space-y-3.5">
           {sectionAverages.map(section => {
             const tierColor = section.avgPercentage === 100 ? 'bg-green-500' :
               section.avgPercentage >= 85 ? 'bg-yellow-500' :
                 section.avgPercentage >= 50 ? 'bg-orange-500' :
-                  section.avgPercentage > 0 ? 'bg-purple-500' : 'bg-slate-900';
+                  section.avgPercentage > 0 ? 'bg-purple-500' : 'bg-slate-800';
+
+            const textColor = section.avgPercentage === 100 ? 'text-green-600' :
+              section.avgPercentage >= 85 ? 'text-yellow-600' :
+                section.avgPercentage >= 50 ? 'text-orange-600' :
+                  section.avgPercentage > 0 ? 'text-purple-600' : 'text-slate-700';
 
             return (
               <div key={section.sectionNumber} className="flex items-center gap-3">
-                <span className="w-6 text-xs font-mono text-slate-400 text-right">{section.sectionNumber}.</span>
-                <span className="w-52 text-sm text-slate-700 truncate">{section.sectionName}</span>
-                <div className="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                <span className="w-5 text-xs font-mono text-slate-400 text-right flex-shrink-0">{section.sectionNumber}</span>
+                <span className="w-48 text-sm text-slate-600 truncate flex-shrink-0">{section.sectionName}</span>
+                <div className="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className={cn('h-full rounded-full transition-all', tierColor)}
+                    className={cn('h-full rounded-full transition-all duration-500', tierColor)}
                     style={{ width: `${section.avgPercentage}%` }}
                   />
                 </div>
-                <span className="w-12 text-sm font-semibold text-right text-slate-700">{section.avgPercentage}%</span>
+                <span className={cn('w-10 text-sm font-bold text-right tabular-nums', textColor)}>
+                  {section.avgPercentage}%
+                </span>
               </div>
             );
           })}
