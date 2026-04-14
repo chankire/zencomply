@@ -1,17 +1,17 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Upload, FileText, Image, AlertCircle } from 'lucide-react';
+import { Upload, Folder, FileText, Image, AlertCircle, FolderOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DropZoneProps {
-  onFilesSelected: (files: File[]) => void;
+  onFilesSelected: (files: File[], carerNameHint?: string) => void;
   disabled?: boolean;
   maxFiles?: number;
 }
 
 const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'];
-const MAX_IMAGE_DIMENSION = 1600; // px — keeps Claude quality while reducing payload
+const MAX_IMAGE_DIMENSION = 1600;
 const IMAGE_QUALITY = 0.85;
 
 async function compressImage(file: File): Promise<File> {
@@ -22,7 +22,7 @@ async function compressImage(file: File): Promise<File> {
       URL.revokeObjectURL(url);
       let { width, height } = img;
       if (width <= MAX_IMAGE_DIMENSION && height <= MAX_IMAGE_DIMENSION) {
-        resolve(file); // already small enough
+        resolve(file);
         return;
       }
       if (width > height) {
@@ -52,66 +52,132 @@ async function compressImage(file: File): Promise<File> {
   });
 }
 
-export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: DropZoneProps) {
-  const [isDragActive, setIsDragActive] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+/**
+ * Recursively reads all files from a FileSystemDirectoryEntry.
+ * Returns flat array of File objects.
+ */
+async function readDirectoryFiles(entry: FileSystemDirectoryEntry): Promise<File[]> {
+  const files: File[] = [];
+  const reader = entry.createReader();
 
-  const validateFiles = useCallback((files: File[]): File[] => {
-    const validFiles: File[] = [];
-    const invalidFiles: string[] = [];
+  const readBatch = (): Promise<FileSystemEntry[]> =>
+    new Promise((res, rej) => reader.readEntries(res, rej));
 
-    for (const file of files) {
-      const extension = file.name.split('.').pop()?.toLowerCase();
-      if (extension && VALID_EXTENSIONS.includes(extension)) {
-        validFiles.push(file);
-      } else {
-        invalidFiles.push(file.name);
+  let batch = await readBatch();
+  while (batch.length > 0) {
+    for (const item of batch) {
+      if (item.isFile) {
+        const file = await new Promise<File>((res, rej) =>
+          (item as FileSystemFileEntry).file(res, rej)
+        );
+        files.push(file);
+      } else if (item.isDirectory) {
+        // Recurse into sub-folders
+        const subFiles = await readDirectoryFiles(item as FileSystemDirectoryEntry);
+        files.push(...subFiles);
       }
     }
+    batch = await readBatch();
+  }
+  return files;
+}
 
-    if (invalidFiles.length > 0) {
-      setError(`Unsupported files: ${invalidFiles.slice(0, 3).join(', ')}${invalidFiles.length > 3 ? '...' : ''}`);
+export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: DropZoneProps) {
+  const [isDragActive, setIsDragActive] = useState(false);
+  const [isDragFolder, setIsDragFolder] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [folderDetected, setFolderDetected] = useState<string | null>(null);
+
+  const filterValid = (files: File[]): File[] => {
+    const valid: File[] = [];
+    const invalid: string[] = [];
+    for (const f of files) {
+      const ext = f.name.split('.').pop()?.toLowerCase();
+      if (ext && VALID_EXTENSIONS.includes(ext)) {
+        valid.push(f);
+      } else if (!f.name.startsWith('.')) {
+        // Ignore hidden files silently, surface others
+        invalid.push(f.name);
+      }
+    }
+    if (invalid.length > 0) {
+      setError(`Skipped ${invalid.length} unsupported file(s) — only PDF, DOCX, PNG, JPG accepted`);
       setTimeout(() => setError(null), 5000);
     }
+    return valid.slice(0, maxFiles);
+  };
 
-    if (validFiles.length > maxFiles) {
-      setError(`Maximum ${maxFiles} files allowed. Only first ${maxFiles} will be processed.`);
-      return validFiles.slice(0, maxFiles);
-    }
-
-    return validFiles;
-  }, [maxFiles]);
-
-  const handleDrag = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (disabled) return;
-
-    if (e.type === 'dragenter' || e.type === 'dragover') {
-      setIsDragActive(true);
-    } else if (e.type === 'dragleave') {
-      setIsDragActive(false);
-    }
-  }, [disabled]);
-
-  const processAndSend = useCallback(async (files: File[]) => {
-    const validFiles = validateFiles(files);
+  const processAndSend = useCallback(async (files: File[], carerHint?: string) => {
+    const validFiles = filterValid(files);
     if (validFiles.length === 0) return;
+
     const processed = await Promise.all(
       validFiles.map(f => {
         const ext = f.name.split('.').pop()?.toLowerCase();
-        return (ext === 'png' || ext === 'jpg' || ext === 'jpeg') ? compressImage(f) : Promise.resolve(f);
+        return (ext === 'png' || ext === 'jpg' || ext === 'jpeg')
+          ? compressImage(f)
+          : Promise.resolve(f);
       })
     );
-    onFilesSelected(processed);
-  }, [validateFiles, onFilesSelected]);
+    onFilesSelected(processed, carerHint);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFilesSelected]);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (disabled) return;
+    setIsDragActive(true);
+
+    // Detect if a folder is being dragged
+    const hasFolder = Array.from(e.dataTransfer.items).some(
+      item => item.webkitGetAsEntry()?.isDirectory
+    );
+    setIsDragFolder(hasFolder);
+  }, [disabled]);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragActive(false);
+    setIsDragFolder(false);
+  }, []);
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragActive(false);
+    setIsDragFolder(false);
     if (disabled) return;
-    processAndSend(Array.from(e.dataTransfer.files));
+
+    const items = Array.from(e.dataTransfer.items);
+    const allFiles: File[] = [];
+    let carerHint: string | undefined;
+
+    for (const item of items) {
+      const entry = item.webkitGetAsEntry();
+      if (!entry) continue;
+
+      if (entry.isDirectory) {
+        // Folder dropped — folder name = carer name
+        const dirEntry = entry as FileSystemDirectoryEntry;
+        const folderName = dirEntry.name;
+        carerHint = folderName;
+        setFolderDetected(folderName);
+        const dirFiles = await readDirectoryFiles(dirEntry);
+        allFiles.push(...dirFiles);
+      } else if (entry.isFile) {
+        const file = await new Promise<File>((res, rej) =>
+          (entry as FileSystemFileEntry).file(res, rej)
+        );
+        allFiles.push(file);
+      }
+    }
+
+    if (allFiles.length > 0) {
+      await processAndSend(allFiles, carerHint);
+    }
+    setTimeout(() => setFolderDetected(null), 3000);
   }, [disabled, processAndSend]);
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -120,79 +186,131 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 50 }: D
     e.target.value = '';
   }, [disabled, processAndSend]);
 
+  const handleFolderInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled || !e.target.files) return;
+    const files = Array.from(e.target.files);
+    // Derive carer name from the common folder path
+    const firstPath = (files[0] as File & { webkitRelativePath: string }).webkitRelativePath;
+    const carerHint = firstPath ? firstPath.split('/')[0] : undefined;
+    if (carerHint) setFolderDetected(carerHint);
+    processAndSend(files, carerHint);
+    e.target.value = '';
+    setTimeout(() => setFolderDetected(null), 3000);
+  }, [disabled, processAndSend]);
+
   return (
-    <div className="w-full">
-      <label
-        htmlFor="file-upload"
+    <div className="w-full space-y-3">
+      {/* Main drop zone */}
+      <div
         className={cn(
-          'relative flex flex-col items-center justify-center w-full min-h-[280px] p-8',
-          'border-2 border-dashed rounded-xl cursor-pointer',
+          'relative flex flex-col items-center justify-center w-full min-h-[260px] p-8',
+          'border-2 border-dashed rounded-xl',
           'transition-all duration-200 ease-out',
           disabled
             ? 'bg-slate-50 border-slate-200 cursor-not-allowed opacity-60'
             : isDragActive
-              ? 'border-emerald-500 bg-emerald-50/50'
-              : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50/50'
+              ? isDragFolder
+                ? 'border-blue-500 bg-blue-50/50 cursor-copy'
+                : 'border-emerald-500 bg-emerald-50/50 cursor-copy'
+              : 'border-slate-300 bg-white hover:border-slate-400 hover:bg-slate-50/50 cursor-pointer'
         )}
-        onDragEnter={handleDrag}
-        onDragLeave={handleDrag}
-        onDragOver={handleDrag}
+        onDragEnter={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
         onDrop={handleDrop}
       >
-        <div className="flex flex-col items-center text-center">
-          <div
-            className={cn(
-              'p-4 mb-4 rounded-full transition-colors duration-200',
-              isDragActive ? 'bg-emerald-100' : 'bg-slate-100'
-            )}
-          >
-            <Upload
-              className={cn(
-                'w-8 h-8 transition-colors duration-200',
-                isDragActive ? 'text-emerald-600' : 'text-slate-500'
-              )}
-            />
+        <div className="flex flex-col items-center text-center pointer-events-none">
+          <div className={cn(
+            'p-4 mb-4 rounded-full transition-colors duration-200',
+            isDragFolder ? 'bg-blue-100' : isDragActive ? 'bg-emerald-100' : 'bg-slate-100'
+          )}>
+            {isDragFolder
+              ? <FolderOpen className="w-8 h-8 text-blue-600" />
+              : <Upload className={cn('w-8 h-8 transition-colors', isDragActive ? 'text-emerald-600' : 'text-slate-500')} />
+            }
           </div>
 
-          <p className="mb-2 text-lg font-medium text-slate-700">
-            {isDragActive ? 'Drop files here' : 'Drop carer documents here'}
-          </p>
+          {isDragFolder ? (
+            <>
+              <p className="mb-1 text-lg font-semibold text-blue-700">Drop carer folder here</p>
+              <p className="text-sm text-blue-500">All documents inside will be processed together</p>
+            </>
+          ) : isDragActive ? (
+            <p className="mb-1 text-lg font-semibold text-emerald-700">Drop files here</p>
+          ) : (
+            <>
+              <p className="mb-1 text-lg font-semibold text-slate-700">
+                Drop a carer folder or individual files
+              </p>
+              <p className="text-sm text-slate-500 mb-5 max-w-sm">
+                Drag a carer&apos;s SharePoint folder to process all their documents at once
+              </p>
 
-          <p className="text-sm text-slate-500 mb-4">
-            or click to browse — HSE audit documents, certs, IDs
-          </p>
+              {/* Two browse buttons */}
+              <div className="flex items-center gap-3 pointer-events-auto">
+                <label
+                  htmlFor="file-upload"
+                  className={cn(
+                    'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer',
+                    'bg-white border border-slate-300 text-slate-700',
+                    'hover:bg-slate-50 hover:border-slate-400 transition-colors',
+                    disabled && 'opacity-50 cursor-not-allowed'
+                  )}
+                >
+                  <FileText className="w-4 h-4" />
+                  Browse files
+                </label>
+                <label
+                  htmlFor="folder-upload"
+                  className={cn(
+                    'flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer',
+                    'bg-blue-600 text-white',
+                    'hover:bg-blue-700 transition-colors',
+                    disabled && 'opacity-50 cursor-not-allowed'
+                  )}
+                >
+                  <Folder className="w-4 h-4" />
+                  Browse folder
+                </label>
+              </div>
 
-          <div className="flex items-center gap-3 text-xs text-slate-400">
-            <div className="flex items-center gap-1.5">
-              <FileText className="w-4 h-4" />
-              <span>PDF</span>
-            </div>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-1.5">
-              <FileText className="w-4 h-4" />
-              <span>DOCX</span>
-            </div>
-            <span className="text-slate-300">|</span>
-            <div className="flex items-center gap-1.5">
-              <Image className="w-4 h-4" />
-              <span>PNG / JPG</span>
-            </div>
-          </div>
+              <div className="mt-4 flex items-center gap-3 text-xs text-slate-400">
+                <div className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /><span>PDF</span></div>
+                <span>·</span>
+                <div className="flex items-center gap-1.5"><FileText className="w-3.5 h-3.5" /><span>DOCX</span></div>
+                <span>·</span>
+                <div className="flex items-center gap-1.5"><Image className="w-3.5 h-3.5" /><span>PNG / JPG</span></div>
+              </div>
+            </>
+          )}
         </div>
 
-        <input
-          id="file-upload"
-          type="file"
-          className="hidden"
-          accept=".pdf,.docx,.png,.jpg,.jpeg"
-          multiple
-          onChange={handleFileInput}
-          disabled={disabled}
-        />
-      </label>
+        {/* Hidden inputs */}
+        <input id="file-upload" type="file" className="hidden"
+          accept=".pdf,.docx,.png,.jpg,.jpeg" multiple
+          onChange={handleFileInput} disabled={disabled} />
+        <input id="folder-upload" type="file" className="hidden"
+          // @ts-expect-error — webkitdirectory is non-standard but supported in all modern browsers
+          webkitdirectory=""
+          multiple onChange={handleFolderInput} disabled={disabled} />
+      </div>
 
+      {/* Folder detected banner */}
+      {folderDetected && (
+        <div className="flex items-center gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <FolderOpen className="w-4 h-4 text-blue-600 flex-shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-blue-800">
+              Folder detected: <span className="font-semibold">{folderDetected}</span>
+            </p>
+            <p className="text-xs text-blue-600">Processing all documents inside — carer name pre-filled from folder name</p>
+          </div>
+        </div>
+      )}
+
+      {/* Error */}
       {error && (
-        <div className="mt-3 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+        <div className="flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
           <AlertCircle className="w-4 h-4 flex-shrink-0" />
           <span>{error}</span>
         </div>

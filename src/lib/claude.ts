@@ -171,8 +171,12 @@ function buildExtractedFields(extracted: Record<string, unknown>) {
 export async function analyzeDocument(
   base64Content: string,
   fileName: string,
-  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif',
+  carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
+  const hintNote = carerNameHint
+    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    : '';
   const response = await anthropic.messages.create({
     model: 'claude-sonnet-4-20250514',
     max_tokens: 1024,
@@ -186,7 +190,7 @@ export async function analyzeDocument(
           },
           {
             type: 'text',
-            text: `${EXTRACTION_PROMPT}\n\nFile name for context: ${fileName}`,
+            text: `${EXTRACTION_PROMPT}${hintNote}\n\nFile name for context: ${fileName}`,
           },
         ],
       },
@@ -205,8 +209,12 @@ export async function analyzeDocument(
  */
 export async function analyzeDocumentPDF(
   base64Content: string,
-  fileName: string
+  fileName: string,
+  carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
+  const hintNote = carerNameHint
+    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    : '';
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const content: any[] = [
     {
@@ -219,7 +227,7 @@ export async function analyzeDocumentPDF(
     },
     {
       type: 'text',
-      text: `${EXTRACTION_PROMPT}\n\nFile name for context: ${fileName}`,
+      text: `${EXTRACTION_PROMPT}${hintNote}\n\nFile name for context: ${fileName}`,
     },
   ];
 
@@ -241,8 +249,12 @@ export async function analyzeDocumentPDF(
  */
 export async function analyzeDocumentText(
   textContent: string,
-  fileName: string
+  fileName: string,
+  carerNameHint?: string
 ): Promise<Omit<ExtractedDocument, 'id' | 'fileName' | 'fileType' | 'uploadedAt' | 'status' | 'daysUntilExpiry'>> {
+  const hintNote = carerNameHint
+    ? `\n\nCARER NAME HINT: The folder containing this document is named "${carerNameHint}". If you cannot clearly read the carer's name from the document itself, use this as the personName.`
+    : '';
   let processedText = textContent;
   if (textContent.length > MAX_TEXT_LENGTH) {
     processedText = textContent.substring(0, MAX_TEXT_LENGTH);
@@ -254,7 +266,7 @@ export async function analyzeDocumentText(
     messages: [
       {
         role: 'user',
-        content: `${EXTRACTION_PROMPT}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${processedText}`,
+        content: `${EXTRACTION_PROMPT}${hintNote}\n\nFile name: ${fileName}\n\nDocument text content:\n\n${processedText}`,
       },
     ],
   });

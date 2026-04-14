@@ -33,7 +33,7 @@ export default function UploadPage() {
     setIsDemo(isDemoUser());
   }, []);
 
-  const processFiles = useCallback(async (selectedFiles: File[]) => {
+  const processFiles = useCallback(async (selectedFiles: File[], carerNameHint?: string) => {
     // Create upload progress entries
     const newFiles: UploadProgress[] = selectedFiles.map(file => ({
       fileId: `${Date.now()}_${globalThis.crypto.randomUUID().substring(0, 8)}`,
@@ -65,6 +65,7 @@ export default function UploadPage() {
         // Create form data
         const formData = new FormData();
         formData.append('file', file);
+        if (carerNameHint) formData.append('carerNameHint', carerNameHint);
 
         // Update status to processing
         setFiles(prev =>
@@ -129,12 +130,15 @@ export default function UploadPage() {
     setIsProcessing(false);
   }, []);
 
-  const handleFilesSelected = useCallback(async (selectedFiles: File[]) => {
+  const [pendingCarerHint, setPendingCarerHint] = useState<string | undefined>();
+
+  const handleFilesSelected = useCallback(async (selectedFiles: File[], carerNameHint?: string) => {
     if (hasExistingData) {
       setPendingFiles(selectedFiles);
+      setPendingCarerHint(carerNameHint);
       setShowDemoWarning(true);
     } else {
-      await processFiles(selectedFiles);
+      await processFiles(selectedFiles, carerNameHint);
     }
   }, [hasExistingData, processFiles]);
 
@@ -142,15 +146,17 @@ export default function UploadPage() {
     setShowDemoWarning(false);
     await clearStorage();
     setHasExistingData(false);
-    await processFiles(pendingFiles);
+    await processFiles(pendingFiles, pendingCarerHint);
     setPendingFiles([]);
-  }, [pendingFiles, processFiles]);
+    setPendingCarerHint(undefined);
+  }, [pendingFiles, pendingCarerHint, processFiles]);
 
   const handleAddAlongside = useCallback(async () => {
     setShowDemoWarning(false);
-    await processFiles(pendingFiles);
+    await processFiles(pendingFiles, pendingCarerHint);
     setPendingFiles([]);
-  }, [pendingFiles, processFiles]);
+    setPendingCarerHint(undefined);
+  }, [pendingFiles, pendingCarerHint, processFiles]);
 
   const handleRemoveFile = useCallback((fileId: string) => {
     setFiles(prev => prev.filter(f => f.fileId !== fileId));

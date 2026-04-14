@@ -66,6 +66,14 @@ export function getRequiredDocuments(): ComplianceRule[] {
 }
 
 // ============================================================================
+// HSE Section Exclusions
+// Section 6 (Insurance & Indemnity) — org-level, not per-carer
+// Section 8 (Supervision & Performance) — tracked in OneTouch, not in document folders
+// ============================================================================
+
+export const EXCLUDED_HSE_SECTION_NUMBERS: readonly number[] = [6, 8];
+
+// ============================================================================
 // HSE Tier Calculation
 // ============================================================================
 
@@ -265,11 +273,13 @@ export function calculateCarerHSECompliance(
     calculateHSESectionScore(section, documents, conditions)
   );
 
-  // Overall percentage: weighted average across all applicable questions
+  // Overall percentage: weighted average across scored sections only
+  // Sections 6 and 8 are excluded (org-level / tracked elsewhere)
   let totalApplicable = 0;
   let totalCompliant = 0;
 
   sectionScores.forEach(score => {
+    if (EXCLUDED_HSE_SECTION_NUMBERS.includes(score.sectionNumber)) return;
     const applicable = score.totalQuestions - score.notApplicableQuestions;
     totalApplicable += applicable;
     totalCompliant += score.compliantQuestions;
@@ -295,6 +305,9 @@ export function generateCorrectiveActions(carer: Carer): CorrectiveAction[] {
   const now = new Date().toISOString();
 
   carer.sectionScores.forEach(section => {
+    // Skip excluded sections — they are not scored and generate no corrective actions
+    if (EXCLUDED_HSE_SECTION_NUMBERS.includes(section.sectionNumber)) return;
+
     section.questionResults
       .filter(r => !r.compliant && !r.notApplicable && r.gap)
       .forEach(result => {

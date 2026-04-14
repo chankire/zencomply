@@ -20,6 +20,7 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
+    const carerNameHint = formData.get('carerNameHint') as string | null;
 
     if (!file) {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 });
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
       const mimeType: 'image/png' | 'image/jpeg' =
         file.type === 'image/png' ? 'image/png' : 'image/jpeg';
 
-      const extracted = await analyzeDocument(base64, fileName, mimeType);
+      const extracted = await analyzeDocument(base64, fileName, mimeType, carerNameHint ?? undefined);
 
       const fileType = mimeType === 'image/png' ? 'png' : 'jpg';
       const document = createExtractedDocument(extracted, fileName, fileType as 'png' | 'jpg');
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
       const buffer = Buffer.from(arrayBuffer);
       const result = await mammoth.extractRawText({ buffer });
       const textContent = result.value || `[Document: ${fileName}]`;
-      const extracted = await analyzeDocumentText(textContent, fileName);
+      const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
       const document = createExtractedDocument(extracted, fileName, 'docx');
       return NextResponse.json({ document });
     }
@@ -77,14 +78,14 @@ export async function POST(request: NextRequest) {
     // PDF: try Claude native document API first, fall back to text extraction
     const base64 = Buffer.from(arrayBuffer).toString('base64');
     try {
-      const extracted = await analyzeDocumentPDF(base64, fileName);
+      const extracted = await analyzeDocumentPDF(base64, fileName, carerNameHint ?? undefined);
       const document = createExtractedDocument(extracted, fileName, 'pdf');
       return NextResponse.json({ document });
     } catch (pdfError) {
       // Claude rejected the PDF (e.g. corrupted/redacted) — fall back to filename-based classification
       console.warn(`Claude PDF API failed for ${fileName}, falling back to filename classification:`, pdfError);
-      const textContent = `[Document: ${fileName}] - PDF structure could not be read (may be redacted or password-protected). Please classify based on filename.`;
-      const extracted = await analyzeDocumentText(textContent, fileName);
+      const textContent = `[Document: ${fileName}] - PDF structure could not be read (may be redacted or password-protected). Please classify based on filename.${carerNameHint ? ` Carer name hint: ${carerNameHint}` : ''}`;
+      const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
       const document = createExtractedDocument(extracted, fileName, 'pdf');
       return NextResponse.json({ document });
     }
