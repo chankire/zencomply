@@ -446,7 +446,7 @@ export default function UploadPage() {
                 </motion.div>
                 <h3 className="font-bold text-gray-900 mb-2 text-lg">HSE Audit V3.5 Ready</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  10 sections, 50+ questions, 5-tier scoring
+                  8 scored sections, 50+ questions, 5-tier scoring
                 </p>
               </GlassCardContent>
             </GlassCard>

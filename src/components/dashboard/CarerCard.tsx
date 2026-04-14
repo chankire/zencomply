@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { HSETierBadge, HSETierDot } from './HSETierBadge';
 import { Carer } from '@/types';
 import { cn } from '@/lib/utils';
-import { getHSETierColor } from '@/lib/compliance-rules';
+import { getHSETierColor, EXCLUDED_HSE_SECTION_NUMBERS } from '@/lib/compliance-rules';
 import { format, parseISO } from 'date-fns';
 
 interface CarerCardProps {
@@ -15,6 +15,7 @@ interface CarerCardProps {
 }
 
 export function CarerCard({ carer, onClick }: CarerCardProps) {
+  const scoredSections = carer.sectionScores.filter(s => !EXCLUDED_HSE_SECTION_NUMBERS.includes(s.sectionNumber));
   const urgentDoc = carer.documents.find(d => d.status === 'expired') ||
     carer.documents.find(d => d.status === 'expiring_soon');
 
@@ -67,7 +68,7 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
                   {carer.documents.length} docs
                 </span>
                 <span className="text-xs">
-                  {carer.sectionScores.filter(s => s.tier === 'green').length}/10 sections
+                  {scoredSections.filter(s => s.tier === 'green').length}/{scoredSections.length} sections
                 </span>
               </div>
 
@@ -88,9 +89,9 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Mini section bars */}
+            {/* Mini section dots — scored sections only */}
             <div className="hidden sm:flex gap-0.5">
-              {carer.sectionScores.map(s => (
+              {scoredSections.map(s => (
                 <div key={s.sectionNumber} className="flex flex-col items-center gap-0.5">
                   <HSETierDot tier={s.tier} size="sm" />
                 </div>
