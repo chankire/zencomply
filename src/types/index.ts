@@ -186,6 +186,16 @@ export interface ExtractedDocument {
   // Document authenticity flags (only populated when obviously suspicious)
   fraudRiskLevel?: 'none' | 'high';
   fraudRiskFlags?: string[];
+
+  // Folder-based canonical name (set when document was uploaded from a named carer folder)
+  // This is the cleaned folder name, used as the source-of-truth grouping key.
+  carerNameHint?: string;
+
+  // How closely the AI-extracted personName matches the canonical folder name.
+  // 'match'    — same person, minor variation (O'Gorman vs O Gorman)
+  // 'likely'   — probably same person, small discrepancy
+  // 'mismatch' — significantly different name — likely wrong person's document
+  nameMatchLevel?: 'match' | 'likely' | 'mismatch';
 }
 
 export interface Carer {

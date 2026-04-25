@@ -1,6 +1,6 @@
 'use client';
 
-import { User, FileText, ChevronRight, AlertCircle } from 'lucide-react';
+import { User, FileText, ChevronRight, AlertCircle, UserX } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { HSETierBadge, HSETierDot } from './HSETierBadge';
@@ -18,6 +18,10 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
   const scoredSections = carer.sectionScores.filter(s => !EXCLUDED_HSE_SECTION_NUMBERS.includes(s.sectionNumber));
   const urgentDoc = carer.documents.find(d => d.status === 'expired') ||
     carer.documents.find(d => d.status === 'expiring_soon');
+
+  // Detect if any document is significantly mismatched (wrong person in this folder)
+  const mismatchedDocs = carer.documents.filter(d => d.nameMatchLevel === 'mismatch');
+  const hasMismatch = mismatchedDocs.length > 0;
 
   const tierBorderMap: Record<string, string> = {
     green: 'border-green-200',
@@ -82,6 +86,17 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
                     {urgentDoc.documentTypeDisplay}
                     {urgentDoc.status === 'expired' ? ' expired' :
                       urgentDoc.daysUntilExpiry !== null ? ` expires in ${urgentDoc.daysUntilExpiry} days` : ' expiring soon'}
+                  </span>
+                </div>
+              )}
+
+              {hasMismatch && (
+                <div className="mt-2 flex items-center gap-2 p-2 rounded-lg text-xs bg-red-100 text-red-700">
+                  <UserX className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span className="truncate">
+                    {mismatchedDocs.length === 1
+                      ? `1 document may belong to a different person`
+                      : `${mismatchedDocs.length} documents may belong to a different person`}
                   </span>
                 </div>
               )}

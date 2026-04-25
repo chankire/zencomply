@@ -6,7 +6,7 @@ import { HSESectionCard } from './HSESectionCard';
 import { HSETierBadge } from './HSETierBadge';
 import { getHSETierColor, getComplianceSummary, EXCLUDED_HSE_SECTION_NUMBERS } from '@/lib/compliance-rules';
 import { getStoredFile } from '@/lib/file-store';
-import { AlertTriangle, Download, Eye, FileText, X, Info } from 'lucide-react';
+import { AlertTriangle, Download, Eye, FileText, X, Info, UserX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface CarerComplianceViewProps {
@@ -157,6 +157,36 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
         )}
       </div>
 
+      {/* Wrong-person document warning */}
+      {carer.documents.some(d => d.nameMatchLevel === 'mismatch') && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+          <div className="flex items-start gap-3">
+            <UserX className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-red-800 mb-1">Possible Wrong-Person Documents</p>
+              <p className="text-xs text-red-700 mb-2">
+                The name on the following document(s) is significantly different from the folder name. Please verify these belong to this carer before relying on them for audit purposes.
+              </p>
+              <ul className="space-y-1">
+                {carer.documents
+                  .filter(d => d.nameMatchLevel === 'mismatch')
+                  .map(d => (
+                    <li key={d.id} className="text-xs text-red-800 flex items-start gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1 flex-shrink-0" />
+                      <span>
+                        <span className="font-medium">{d.documentTypeDisplay}</span>
+                        {d.personName && (
+                          <span className="text-red-600"> — extracted name: &ldquo;{d.personName}&rdquo;</span>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Fraud / authenticity warnings */}
       {carer.documents.some(d => d.fraudRiskLevel === 'high') && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -194,20 +224,28 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
               const hasFile = getStoredFile(doc.id) !== null;
               const isExpired = doc.status === 'expired';
               const isExpiring = doc.status === 'expiring_soon';
+              const isMismatch = doc.nameMatchLevel === 'mismatch';
               return (
                 <div key={doc.id} className={cn(
                   'flex items-center gap-3 px-3 py-2.5 rounded-lg border text-sm',
+                  isMismatch  ? 'bg-red-50 border-red-200'    :
                   isExpired   ? 'bg-red-50 border-red-100'    :
                   isExpiring  ? 'bg-amber-50 border-amber-100' :
                   'bg-white border-slate-100'
                 )}>
-                  <FileText className={cn('w-4 h-4 flex-shrink-0',
-                    isExpired  ? 'text-red-400'   :
-                    isExpiring ? 'text-amber-400' :
-                    'text-slate-400'
-                  )} />
+                  {isMismatch
+                    ? <UserX className="w-4 h-4 flex-shrink-0 text-red-500" />
+                    : <FileText className={cn('w-4 h-4 flex-shrink-0',
+                        isExpired  ? 'text-red-400'   :
+                        isExpiring ? 'text-amber-400' :
+                        'text-slate-400'
+                      )} />
+                  }
                   <div className="flex-1 min-w-0">
                     <span className="font-medium text-slate-800">{doc.documentTypeDisplay}</span>
+                    {isMismatch && doc.personName && (
+                      <span className="ml-2 text-xs text-red-600 font-medium">⚠ name: &ldquo;{doc.personName}&rdquo;</span>
+                    )}
                     {doc.expiryDate && (
                       <span className={cn('ml-2 text-xs',
                         isExpired  ? 'text-red-600 font-semibold'  :

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeDocument, analyzeDocumentPDF, analyzeDocumentText, createExtractedDocument } from '@/lib/claude';
+import { cleanFolderName, fuzzyNameMatch } from '@/lib/name-matching';
+import type { ExtractedDocument } from '@/types';
 import mammoth from 'mammoth';
 
 export const runtime = 'nodejs';
@@ -34,6 +36,24 @@ const VALID_MIME_TYPES = [
 ] as const;
 
 const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'] as const;
+
+/**
+ * If the upload came from a named carer folder, attach the canonical folder name
+ * and a fuzzy match level so the dashboard can group and flag documents correctly.
+ */
+function applyCanonicalName(
+  document: ExtractedDocument,
+  carerNameHint: string | null | undefined
+): ExtractedDocument {
+  if (!carerNameHint) return document;
+  const canonical = cleanFolderName(carerNameHint);
+  if (!canonical) return document;
+  return {
+    ...document,
+    carerNameHint: canonical,
+    nameMatchLevel: fuzzyNameMatch(document.personName, canonical),
+  };
+}
 
 export async function POST(request: NextRequest) {
   const startMs = Date.now();
@@ -92,7 +112,10 @@ export async function POST(request: NextRequest) {
       const extracted = await analyzeDocument(base64, fileName, mimeType, carerNameHint ?? undefined);
 
       const fileType = mimeType === 'image/png' ? 'png' : 'jpg';
-      const document = createExtractedDocument(extracted, fileName, fileType as 'png' | 'jpg');
+      const document = applyCanonicalName(
+        createExtractedDocument(extracted, fileName, fileType as 'png' | 'jpg'),
+        carerNameHint
+      );
 
       auditLog('ANALYSIS_SUCCESS', {
         method: 'vision',
@@ -101,6 +124,7 @@ export async function POST(request: NextRequest) {
         documentType: document.documentType,
         confidence: extracted.confidence,
         fraudRisk: extracted.fraudRiskLevel,
+        nameMatch: document.nameMatchLevel ?? 'n/a',
         durationMs: Date.now() - startMs,
       });
 
@@ -112,7 +136,10 @@ export async function POST(request: NextRequest) {
       const result = await mammoth.extractRawText({ buffer });
       const textContent = result.value || `[Document: ${fileName}]`;
       const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
-      const document = createExtractedDocument(extracted, fileName, 'docx');
+      const document = applyCanonicalName(
+        createExtractedDocument(extracted, fileName, 'docx'),
+        carerNameHint
+      );
 
       auditLog('ANALYSIS_SUCCESS', {
         method: 'text',
@@ -121,6 +148,7 @@ export async function POST(request: NextRequest) {
         documentType: document.documentType,
         confidence: extracted.confidence,
         fraudRisk: extracted.fraudRiskLevel,
+        nameMatch: document.nameMatchLevel ?? 'n/a',
         durationMs: Date.now() - startMs,
       });
 
@@ -131,7 +159,10 @@ export async function POST(request: NextRequest) {
     const base64 = Buffer.from(arrayBuffer).toString('base64');
     try {
       const extracted = await analyzeDocumentPDF(base64, fileName, carerNameHint ?? undefined);
-      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      const document = applyCanonicalName(
+        createExtractedDocument(extracted, fileName, 'pdf'),
+        carerNameHint
+      );
 
       auditLog('ANALYSIS_SUCCESS', {
         method: 'pdf_native',
@@ -140,6 +171,7 @@ export async function POST(request: NextRequest) {
         documentType: document.documentType,
         confidence: extracted.confidence,
         fraudRisk: extracted.fraudRiskLevel,
+        nameMatch: document.nameMatchLevel ?? 'n/a',
         durationMs: Date.now() - startMs,
       });
 
@@ -155,7 +187,10 @@ export async function POST(request: NextRequest) {
 
       const textContent = `[Document: ${fileName}] - PDF structure could not be read (may be redacted or password-protected). Please classify based on filename.${carerNameHint ? ` Carer name hint: ${carerNameHint}` : ''}`;
       const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
-      const document = createExtractedDocument(extracted, fileName, 'pdf');
+      const document = applyCanonicalName(
+        createExtractedDocument(extracted, fileName, 'pdf'),
+        carerNameHint
+      );
 
       auditLog('ANALYSIS_SUCCESS', {
         method: 'pdf_fallback',
@@ -164,6 +199,7 @@ export async function POST(request: NextRequest) {
         documentType: document.documentType,
         confidence: extracted.confidence,
         fraudRisk: extracted.fraudRiskLevel,
+        nameMatch: document.nameMatchLevel ?? 'n/a',
         durationMs: Date.now() - startMs,
       });
 

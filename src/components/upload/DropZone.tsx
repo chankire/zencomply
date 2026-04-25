@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { Upload, Folder, FileText, Image, AlertCircle, FolderOpen } from 'lucide-react';
+import { Upload, Folder, FileText, Image, AlertCircle, FolderOpen, Loader2, CloudOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface DropZoneProps {
@@ -13,6 +13,24 @@ interface DropZoneProps {
 const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'];
 const MAX_IMAGE_DIMENSION = 1600;
 const IMAGE_QUALITY = 0.85;
+
+// Files to silently skip — system metadata, temp files, hidden files
+const SYSTEM_FILE_NAMES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini', 'thumbs.db']);
+const TEMP_FILE_PREFIXES = ['~$', '._'];
+
+function isSystemFile(name: string): boolean {
+  if (SYSTEM_FILE_NAMES.has(name)) return true;
+  if (name.startsWith('.')) return true;            // hidden files (.gitkeep, etc.)
+  if (TEMP_FILE_PREFIXES.some(p => name.startsWith(p))) return true;
+  return false;
+}
+
+function hasValidExtension(name: string): boolean {
+  const ext = name.split('.').pop()?.toLowerCase();
+  return !!ext && VALID_EXTENSIONS.includes(ext);
+}
+
+// ─── Image compression ───────────────────────────────────────────────────────
 
 async function compressImage(file: File): Promise<File> {
   return new Promise((resolve) => {
@@ -52,67 +70,124 @@ async function compressImage(file: File): Promise<File> {
   });
 }
 
+// ─── Directory reading ───────────────────────────────────────────────────────
+
+interface DirectoryReadResult {
+  files: File[];
+  skippedCloudCount: number;   // OneDrive cloud-only files that failed to load
+  skippedSystemCount: number;  // .DS_Store, Thumbs.db, hidden files, temp files
+  skippedTypeCount: number;    // Emails, spreadsheets, etc. — not PDF/DOCX/image
+}
+
 /**
  * Recursively reads all files from a FileSystemDirectoryEntry.
- * Returns flat array of File objects.
+ *
+ * Robustness:
+ *   - Each file() call is wrapped in try/catch so OneDrive cloud-only files
+ *     (placeholder stubs) are skipped gracefully — they typically throw
+ *     "File could not be read" when not locally available.
+ *   - System/hidden files are skipped silently.
+ *   - Non-document file types (emails, spreadsheets, executables) are counted
+ *     and reported, not silently dropped.
  */
-async function readDirectoryFiles(entry: FileSystemDirectoryEntry): Promise<File[]> {
+async function readDirectoryFiles(
+  entry: FileSystemDirectoryEntry
+): Promise<DirectoryReadResult> {
   const files: File[] = [];
+  let skippedCloudCount = 0;
+  let skippedSystemCount = 0;
+  let skippedTypeCount = 0;
+
   const reader = entry.createReader();
 
+  // readEntries must be called in a loop until it returns an empty batch
   const readBatch = (): Promise<FileSystemEntry[]> =>
     new Promise((res, rej) => reader.readEntries(res, rej));
 
   let batch = await readBatch();
   while (batch.length > 0) {
     for (const item of batch) {
+      if (isSystemFile(item.name)) {
+        skippedSystemCount++;
+        continue;
+      }
+
       if (item.isFile) {
-        const file = await new Promise<File>((res, rej) =>
-          (item as FileSystemFileEntry).file(res, rej)
-        );
-        files.push(file);
+        try {
+          const file = await new Promise<File>((res, rej) =>
+            (item as FileSystemFileEntry).file(res, rej)
+          );
+          if (hasValidExtension(file.name)) {
+            files.push(file);
+          } else {
+            skippedTypeCount++;
+          }
+        } catch {
+          // Cloud-only OneDrive placeholder — file() rejects because the content
+          // hasn't been synced to disk. Skip and count.
+          skippedCloudCount++;
+        }
       } else if (item.isDirectory) {
-        // Recurse into sub-folders
-        const subFiles = await readDirectoryFiles(item as FileSystemDirectoryEntry);
-        files.push(...subFiles);
+        const sub = await readDirectoryFiles(item as FileSystemDirectoryEntry);
+        files.push(...sub.files);
+        skippedCloudCount += sub.skippedCloudCount;
+        skippedSystemCount += sub.skippedSystemCount;
+        skippedTypeCount += sub.skippedTypeCount;
       }
     }
     batch = await readBatch();
   }
-  return files;
+
+  return { files, skippedCloudCount, skippedSystemCount, skippedTypeCount };
 }
+
+// ─── Component ───────────────────────────────────────────────────────────────
 
 export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: DropZoneProps) {
   const [isDragActive, setIsDragActive] = useState(false);
   const [isDragFolder, setIsDragFolder] = useState(false);
+  const [isReadingFolder, setIsReadingFolder] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [folderDetected, setFolderDetected] = useState<string | null>(null);
+  const [folderInfo, setFolderInfo] = useState<{
+    name: string;
+    cloudSkipped: number;
+    typeSkipped: number;
+  } | null>(null);
 
-  const filterValid = (files: File[]): File[] => {
+  const showError = (msg: string, durationMs = 6000) => {
+    setError(msg);
+    setTimeout(() => setError(null), durationMs);
+  };
+
+  const filterValid = (files: File[]): { valid: File[]; invalidCount: number } => {
     const valid: File[] = [];
-    const invalid: string[] = [];
+    let invalidCount = 0;
     for (const f of files) {
-      const ext = f.name.split('.').pop()?.toLowerCase();
-      if (ext && VALID_EXTENSIONS.includes(ext)) {
+      if (hasValidExtension(f.name)) {
         valid.push(f);
-      } else if (!f.name.startsWith('.')) {
-        // Ignore hidden files silently, surface others
-        invalid.push(f.name);
+      } else if (!isSystemFile(f.name)) {
+        invalidCount++;
       }
     }
-    if (invalid.length > 0) {
-      setError(`Skipped ${invalid.length} unsupported file(s) — only PDF, DOCX, PNG, JPG accepted`);
-      setTimeout(() => setError(null), 5000);
-    }
-    return valid.slice(0, maxFiles);
+    return { valid: valid.slice(0, maxFiles), invalidCount };
   };
 
   const processAndSend = useCallback(async (files: File[], carerHint?: string) => {
-    const validFiles = filterValid(files);
-    if (validFiles.length === 0) return;
+    const { valid, invalidCount } = filterValid(files);
+
+    if (valid.length === 0) {
+      if (invalidCount > 0) {
+        showError(`Skipped ${invalidCount} unsupported file(s) — only PDF, DOCX, PNG, JPG accepted`);
+      }
+      return;
+    }
+
+    if (invalidCount > 0) {
+      showError(`Skipped ${invalidCount} unsupported file(s) — processing ${valid.length} compatible document(s)`);
+    }
 
     const processed = await Promise.all(
-      validFiles.map(f => {
+      valid.map(f => {
         const ext = f.name.split('.').pop()?.toLowerCase();
         return (ext === 'png' || ext === 'jpg' || ext === 'jpeg')
           ? compressImage(f)
@@ -128,8 +203,6 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
     e.stopPropagation();
     if (disabled) return;
     setIsDragActive(true);
-
-    // Detect if a folder is being dragged
     const hasFolder = Array.from(e.dataTransfer.items).some(
       item => item.webkitGetAsEntry()?.isDirectory
     );
@@ -153,31 +226,67 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
     const items = Array.from(e.dataTransfer.items);
     const allFiles: File[] = [];
     let carerHint: string | undefined;
+    let cloudSkipped = 0;
+    let typeSkipped = 0;
 
     for (const item of items) {
       const entry = item.webkitGetAsEntry();
       if (!entry) continue;
 
       if (entry.isDirectory) {
-        // Folder dropped — folder name = carer name
         const dirEntry = entry as FileSystemDirectoryEntry;
-        const folderName = dirEntry.name;
-        carerHint = folderName;
-        setFolderDetected(folderName);
-        const dirFiles = await readDirectoryFiles(dirEntry);
-        allFiles.push(...dirFiles);
+        carerHint = dirEntry.name;
+
+        setIsReadingFolder(true);
+        setFolderInfo(null);
+        setError(null);
+
+        try {
+          const result = await readDirectoryFiles(dirEntry);
+          allFiles.push(...result.files);
+          cloudSkipped += result.skippedCloudCount;
+          typeSkipped += result.skippedTypeCount;
+        } catch (err) {
+          console.error('Folder read failed:', err);
+          showError('Could not read the folder. Please try again or browse individual files.');
+          setIsReadingFolder(false);
+          return;
+        } finally {
+          setIsReadingFolder(false);
+        }
+
       } else if (entry.isFile) {
-        const file = await new Promise<File>((res, rej) =>
-          (entry as FileSystemFileEntry).file(res, rej)
-        );
-        allFiles.push(file);
+        try {
+          const file = await new Promise<File>((res, rej) =>
+            (entry as FileSystemFileEntry).file(res, rej)
+          );
+          allFiles.push(file);
+        } catch {
+          cloudSkipped++;
+        }
       }
     }
 
-    if (allFiles.length > 0) {
-      await processAndSend(allFiles, carerHint);
+    // Show folder info banner
+    if (carerHint) {
+      setFolderInfo({ name: carerHint, cloudSkipped, typeSkipped });
+      setTimeout(() => setFolderInfo(null), 8000);
     }
-    setTimeout(() => setFolderDetected(null), 3000);
+
+    if (allFiles.length === 0 && cloudSkipped > 0) {
+      showError(
+        `No files could be read — ${cloudSkipped} file(s) appear to be cloud-only. In File Explorer, right-click the folder → "Always keep on this device", then try again.`,
+        10000
+      );
+      return;
+    }
+
+    if (allFiles.length === 0) {
+      showError('No PDF, DOCX, PNG, or JPG files found in this folder.');
+      return;
+    }
+
+    await processAndSend(allFiles, carerHint);
   }, [disabled, processAndSend]);
 
   const handleFileInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
@@ -189,13 +298,14 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
   const handleFolderInput = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (disabled || !e.target.files) return;
     const files = Array.from(e.target.files);
-    // Derive carer name from the common folder path
     const firstPath = (files[0] as File & { webkitRelativePath: string }).webkitRelativePath;
     const carerHint = firstPath ? firstPath.split('/')[0] : undefined;
-    if (carerHint) setFolderDetected(carerHint);
+    if (carerHint) {
+      setFolderInfo({ name: carerHint, cloudSkipped: 0, typeSkipped: 0 });
+      setTimeout(() => setFolderInfo(null), 5000);
+    }
     processAndSend(files, carerHint);
     e.target.value = '';
-    setTimeout(() => setFolderDetected(null), 3000);
   }, [disabled, processAndSend]);
 
   return (
@@ -206,7 +316,7 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
           'relative flex flex-col items-center justify-center w-full min-h-[260px] p-8',
           'border-2 border-dashed rounded-xl',
           'transition-all duration-200 ease-out',
-          disabled
+          disabled || isReadingFolder
             ? 'bg-slate-50 border-slate-200 cursor-not-allowed opacity-60'
             : isDragActive
               ? isDragFolder
@@ -220,17 +330,28 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
         onDrop={handleDrop}
       >
         <div className="flex flex-col items-center text-center pointer-events-none">
+          {/* Icon */}
           <div className={cn(
             'p-4 mb-4 rounded-full transition-colors duration-200',
-            isDragFolder ? 'bg-blue-100' : isDragActive ? 'bg-emerald-100' : 'bg-slate-100'
+            isReadingFolder ? 'bg-blue-100' :
+            isDragFolder   ? 'bg-blue-100' :
+            isDragActive   ? 'bg-emerald-100' :
+            'bg-slate-100'
           )}>
-            {isDragFolder
-              ? <FolderOpen className="w-8 h-8 text-blue-600" />
-              : <Upload className={cn('w-8 h-8 transition-colors', isDragActive ? 'text-emerald-600' : 'text-slate-500')} />
+            {isReadingFolder
+              ? <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+              : isDragFolder
+                ? <FolderOpen className="w-8 h-8 text-blue-600" />
+                : <Upload className={cn('w-8 h-8 transition-colors', isDragActive ? 'text-emerald-600' : 'text-slate-500')} />
             }
           </div>
 
-          {isDragFolder ? (
+          {isReadingFolder ? (
+            <>
+              <p className="mb-1 text-lg font-semibold text-blue-700">Scanning folder…</p>
+              <p className="text-sm text-blue-500">Reading all documents — this may take a moment</p>
+            </>
+          ) : isDragFolder ? (
             <>
               <p className="mb-1 text-lg font-semibold text-blue-700">Drop carer folder here</p>
               <p className="text-sm text-blue-500">All documents inside will be processed together</p>
@@ -243,7 +364,7 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
                 Drop a carer folder or individual files
               </p>
               <p className="text-sm text-slate-500 mb-5 max-w-sm">
-                Drag a carer&apos;s SharePoint folder to process all their documents at once
+                Drag a carer&apos;s folder to process all their documents at once
               </p>
 
               {/* Two browse buttons */}
@@ -285,33 +406,46 @@ export function DropZone({ onFilesSelected, disabled = false, maxFiles = 100 }: 
           )}
         </div>
 
-        {/* Hidden inputs */}
+        {/* Hidden file/folder inputs */}
         <input id="file-upload" type="file" className="hidden"
           accept=".pdf,.docx,.png,.jpg,.jpeg" multiple
-          onChange={handleFileInput} disabled={disabled} />
+          onChange={handleFileInput} disabled={disabled || isReadingFolder} />
         <input id="folder-upload" type="file" className="hidden"
           // @ts-expect-error — webkitdirectory is non-standard but supported in all modern browsers
           webkitdirectory=""
-          multiple onChange={handleFolderInput} disabled={disabled} />
+          multiple onChange={handleFolderInput} disabled={disabled || isReadingFolder} />
       </div>
 
-      {/* Folder detected banner */}
-      {folderDetected && (
-        <div className="flex items-center gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg">
-          <FolderOpen className="w-4 h-4 text-blue-600 flex-shrink-0" />
-          <div>
+      {/* Folder info banner */}
+      {folderInfo && (
+        <div className="flex items-start gap-3 px-4 py-3 bg-blue-50 border border-blue-200 rounded-lg">
+          <FolderOpen className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-blue-800">
-              Folder detected: <span className="font-semibold">{folderDetected}</span>
+              Folder: <span className="font-semibold">{folderInfo.name}</span>
             </p>
-            <p className="text-xs text-blue-600">Processing all documents inside — carer name pre-filled from folder name</p>
+            <p className="text-xs text-blue-600 mt-0.5">
+              Processing all compatible documents — carer name pre-filled from folder
+            </p>
+            {folderInfo.cloudSkipped > 0 && (
+              <p className="text-xs text-amber-700 mt-1 flex items-center gap-1">
+                <CloudOff className="w-3 h-3 flex-shrink-0" />
+                {folderInfo.cloudSkipped} cloud-only file(s) skipped. Right-click the folder in File Explorer → &quot;Always keep on this device&quot; to include them.
+              </p>
+            )}
+            {folderInfo.typeSkipped > 0 && (
+              <p className="text-xs text-slate-500 mt-0.5">
+                {folderInfo.typeSkipped} non-document file(s) skipped (emails, spreadsheets, etc.)
+              </p>
+            )}
           </div>
         </div>
       )}
 
       {/* Error */}
       {error && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
+        <div className="flex items-start gap-2 px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700">
+          <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
           <span>{error}</span>
         </div>
       )}

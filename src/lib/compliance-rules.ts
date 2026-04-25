@@ -395,16 +395,26 @@ export function groupDocumentsByPerson(
   const carerMap = new Map<string, ExtractedDocument[]>();
 
   documents.forEach(doc => {
-    const normalizedName = normalizeName(doc.personName);
-    const existing = carerMap.get(normalizedName) || [];
+    // Prefer the canonical folder name as the grouping key so all documents from
+    // "363 Jerry O Gorman 27-10-2022" land in the same carer profile regardless
+    // of what Claude extracted from each individual document.
+    const groupKey = doc.carerNameHint
+      ? normalizeName(doc.carerNameHint)
+      : normalizeName(doc.personName);
+    const existing = carerMap.get(groupKey) || [];
     existing.push(doc);
-    carerMap.set(normalizedName, existing);
+    carerMap.set(groupKey, existing);
   });
 
   const carers: Carer[] = [];
 
   carerMap.forEach((docs, normalizedName) => {
-    const displayName = docs[0]?.personName || normalizedName;
+    // Use the canonical folder name as the display name when available,
+    // otherwise fall back to the AI-extracted name from the first document.
+    const displayName =
+      docs.find(d => d.carerNameHint)?.carerNameHint ||
+      docs[0]?.personName ||
+      normalizedName;
     const carerId = normalizedName.replace(/\s+/g, '-').toLowerCase();
     const conditions = conditionsMap?.get(normalizedName) || { ...DEFAULT_CARER_CONDITIONS };
 
