@@ -38,15 +38,20 @@ const VALID_MIME_TYPES = [
 const VALID_EXTENSIONS = ['pdf', 'docx', 'png', 'jpg', 'jpeg'] as const;
 
 /**
- * If the upload came from a named carer folder, attach the canonical folder name
- * and a fuzzy match level so the dashboard can group and flag documents correctly.
+ * If the user manually typed a carer name, attach it as the canonical grouping key
+ * and compute a fuzzy match level against the AI-extracted name.
+ *
+ * IMPORTANT: This must only be called with a MANUALLY entered name — never with
+ * an auto-detected folder name. Folder names are unreliable (e.g. "Redacted",
+ * "Employment Details") and must not be used as grouping keys or trigger mismatch
+ * warnings.
  */
 function applyCanonicalName(
   document: ExtractedDocument,
-  carerNameHint: string | null | undefined
+  manualCarerName: string | null | undefined
 ): ExtractedDocument {
-  if (!carerNameHint) return document;
-  const canonical = cleanFolderName(carerNameHint);
+  if (!manualCarerName) return document;  // no manual name → no grouping override
+  const canonical = cleanFolderName(manualCarerName);
   if (!canonical) return document;
   return {
     ...document,
@@ -61,7 +66,16 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
-    const carerNameHint = formData.get('carerNameHint') as string | null;
+
+    // manualCarerName  — typed by the user in the "Who are these docs for?" field.
+    //                    Used as the canonical grouping key AND for mismatch detection.
+    // folderHint       — auto-detected folder name, passed to Claude for better
+    //                    name extraction only. Never used as grouping key.
+    const manualCarerName = (formData.get('manualCarerName') as string | null)?.trim() || null;
+    const folderHint      = (formData.get('folderHint')      as string | null)?.trim() || null;
+
+    // What Claude sees: manual name takes priority; fall back to folder hint for context
+    const carerNameHint = manualCarerName || folderHint || null;
 
     if (!file) {
       auditLog('UPLOAD_REJECTED', { reason: 'no_file' });
@@ -114,7 +128,7 @@ export async function POST(request: NextRequest) {
       const fileType = mimeType === 'image/png' ? 'png' : 'jpg';
       const document = applyCanonicalName(
         createExtractedDocument(extracted, fileName, fileType as 'png' | 'jpg'),
-        carerNameHint
+        manualCarerName
       );
 
       auditLog('ANALYSIS_SUCCESS', {
@@ -138,7 +152,7 @@ export async function POST(request: NextRequest) {
       const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
       const document = applyCanonicalName(
         createExtractedDocument(extracted, fileName, 'docx'),
-        carerNameHint
+        manualCarerName
       );
 
       auditLog('ANALYSIS_SUCCESS', {
@@ -161,7 +175,7 @@ export async function POST(request: NextRequest) {
       const extracted = await analyzeDocumentPDF(base64, fileName, carerNameHint ?? undefined);
       const document = applyCanonicalName(
         createExtractedDocument(extracted, fileName, 'pdf'),
-        carerNameHint
+        manualCarerName
       );
 
       auditLog('ANALYSIS_SUCCESS', {
@@ -189,7 +203,7 @@ export async function POST(request: NextRequest) {
       const extracted = await analyzeDocumentText(textContent, fileName, carerNameHint ?? undefined);
       const document = applyCanonicalName(
         createExtractedDocument(extracted, fileName, 'pdf'),
-        carerNameHint
+        manualCarerName
       );
 
       auditLog('ANALYSIS_SUCCESS', {

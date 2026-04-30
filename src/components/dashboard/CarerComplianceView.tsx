@@ -157,8 +157,8 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
         )}
       </div>
 
-      {/* Wrong-person document warning */}
-      {carer.documents.some(d => d.nameMatchLevel === 'mismatch') && (
+      {/* Wrong-person document warning — only when a manual carer name was provided */}
+      {carer.documents.some(d => d.nameMatchLevel === 'mismatch' && !!d.carerNameHint) && (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4">
           <div className="flex items-start gap-3">
             <UserX className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -169,7 +169,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
               </p>
               <ul className="space-y-1">
                 {carer.documents
-                  .filter(d => d.nameMatchLevel === 'mismatch')
+                  .filter(d => d.nameMatchLevel === 'mismatch' && !!d.carerNameHint)
                   .map(d => (
                     <li key={d.id} className="text-xs text-red-800 flex items-start gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-red-500 mt-1 flex-shrink-0" />

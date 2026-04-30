@@ -20,7 +20,8 @@ export function CarerCard({ carer, onClick }: CarerCardProps) {
     carer.documents.find(d => d.status === 'expiring_soon');
 
   // Detect if any document is significantly mismatched (wrong person in this folder)
-  const mismatchedDocs = carer.documents.filter(d => d.nameMatchLevel === 'mismatch');
+  // Only applies when a manual carer name was provided (carerNameHint is set on the document)
+  const mismatchedDocs = carer.documents.filter(d => d.nameMatchLevel === 'mismatch' && !!d.carerNameHint);
   const hasMismatch = mismatchedDocs.length > 0;
 
   const tierBorderMap: Record<string, string> = {

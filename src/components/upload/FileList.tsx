@@ -87,7 +87,8 @@ function FileItem({ file, onRemove }: { file: UploadProgress; onRemove?: (fileId
 
   const isActive = file.status === 'uploading' || file.status === 'processing';
   const canRemove = file.status === 'pending' || file.status === 'error';
-  const isMismatch = file.document?.nameMatchLevel === 'mismatch';
+  // Only show mismatch styling when a manual name was provided (carerNameHint is set)
+  const isMismatch = file.document?.nameMatchLevel === 'mismatch' && !!file.document?.carerNameHint;
 
   return (
     <div

@@ -63,9 +63,18 @@ export default function UploadPage() {
         );
 
         // Create form data
+        // manualCarerName → set only when user typed a name (used for grouping + mismatch)
+        // folderHint      → auto-detected from folder drop (Claude extraction context only)
         const formData = new FormData();
         formData.append('file', file);
-        if (carerNameHint) formData.append('carerNameHint', carerNameHint);
+        const manualName = carerName.trim();
+        const isManual = !!manualName;
+        if (isManual) {
+          formData.append('manualCarerName', manualName);
+        } else if (carerNameHint) {
+          // Folder-derived hint: Claude context only, not for grouping
+          formData.append('folderHint', carerNameHint);
+        }
 
         // Update status to processing
         setFiles(prev =>
@@ -285,21 +294,26 @@ export default function UploadPage() {
           >
             <GlassCard className="mb-8">
               <GlassCardContent className="pt-6 pb-8">
-                {/* Carer name prompt — set once, persists across sub-folder uploads */}
-                <div className="mb-6">
-                  <label className="block text-sm font-semibold text-slate-700 mb-2">
-                    <User className="inline w-4 h-4 mr-1.5 text-blue-500" />
-                    Who are these documents for?
-                    <span className="ml-2 font-normal text-slate-400 text-xs">(optional — paste from OneTouch)</span>
-                  </label>
+                {/* Carer name — Step 1 before upload */}
+                <div className={`mb-6 rounded-xl border-2 p-4 transition-colors ${carerName.trim() ? 'border-blue-400 bg-blue-50' : 'border-dashed border-slate-300 bg-slate-50'}`}>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
+                      <span className="text-white text-xs font-bold">1</span>
+                    </div>
+                    <label className="text-sm font-bold text-slate-800">
+                      Enter the carer&apos;s name
+                    </label>
+                    <span className="text-xs text-slate-400 font-normal">(then drop their documents below)</span>
+                  </div>
                   <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                       type="text"
                       value={carerName}
                       onChange={e => setCarerName(e.target.value)}
-                      placeholder="e.g. Jerry O Gorman"
+                      placeholder="e.g. Jerry O Gorman  — paste from OneTouch"
                       disabled={isProcessing}
-                      className="w-full px-4 py-2.5 pr-10 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                      className="w-full pl-9 pr-10 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                     />
                     {carerName && (
                       <button
@@ -311,10 +325,14 @@ export default function UploadPage() {
                       </button>
                     )}
                   </div>
-                  {carerName.trim() && (
-                    <p className="mt-1.5 text-xs text-blue-600 flex items-center gap-1">
+                  {carerName.trim() ? (
+                    <p className="mt-2 text-xs text-blue-700 font-medium flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />
-                      All uploaded documents will be grouped under <strong>{carerName.trim()}</strong>
+                      All documents uploaded below will be grouped under <strong>&ldquo;{carerName.trim()}&rdquo;</strong>
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Without a name, documents are grouped by the name ZenComply finds inside each file.
                     </p>
                   )}
                 </div>
