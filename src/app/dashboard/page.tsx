@@ -14,10 +14,14 @@ import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from '@/
 import { Carer, ComplianceMetrics as Metrics, CorrectiveAction, CorrectiveActionStatus } from '@/types';
 import { getCarers, getCorrectiveActions, updateCorrectiveAction, deleteCarer } from '@/lib/storage';
 import { calculateMetrics } from '@/lib/compliance-rules';
-import { Upload, RefreshCw, Sparkles, TrendingUp, Calendar, Users, Building2, BarChart3, ClipboardList, UserCheck } from 'lucide-react';
+import { Upload, RefreshCw, Sparkles, TrendingUp, Calendar, Users, Building2, BarChart3, ClipboardList, UserCheck, GitMerge } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 import { useAuth } from '@/components/AuthGuard';
 import { cn } from '@/lib/utils';
+import { findDuplicateClusters, DuplicateCluster } from '@/lib/name-matching';
+import { mergeCarers } from '@/lib/storage';
+import { MergeCarersModal } from '@/components/dashboard/MergeCarersModal';
+import { AnimatePresence } from 'framer-motion';
 
 type Tab = 'overview' | 'carers' | 'actions';
 
@@ -29,6 +33,9 @@ export default function DashboardPage() {
   const [correctiveActions, setCorrectiveActions] = useState<CorrectiveAction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [duplicateClusters, setDuplicateClusters] = useState<DuplicateCluster[]>([]);
+  const [showMergeModal, setShowMergeModal] = useState(false);
+  const [dismissedClusterIds, setDismissedClusterIds] = useState<Set<string>>(new Set());
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -38,6 +45,8 @@ export default function DashboardPage() {
       setCarers(loadedCarers);
       setMetrics(calculateMetrics(loadedCarers));
       setCorrectiveActions(loadedActions);
+      // Detect duplicate carer cards on every reload
+      setDuplicateClusters(findDuplicateClusters(loadedCarers));
     } catch (error) {
       console.error('Failed to load data:', error);
     } finally {
@@ -56,6 +65,7 @@ export default function DashboardPage() {
           setCarers(loadedCarers);
           setMetrics(calculateMetrics(loadedCarers));
           setCorrectiveActions(loadedActions);
+          setDuplicateClusters(findDuplicateClusters(loadedCarers));
         }
       } catch (error) {
         if (!cancelled) console.error('Failed to load data:', error);
@@ -78,6 +88,19 @@ export default function DashboardPage() {
     setCarers(newData.carers);
     setMetrics(calculateMetrics(newData.carers));
     setCorrectiveActions(newData.correctiveActions);
+    setDuplicateClusters(findDuplicateClusters(newData.carers));
+  }, []);
+
+  const handleMerge = useCallback(async (canonicalName: string, carerIds: string[]) => {
+    const newData = await mergeCarers(canonicalName, carerIds);
+    setCarers(newData.carers);
+    setMetrics(calculateMetrics(newData.carers));
+    setCorrectiveActions(newData.correctiveActions);
+    setDuplicateClusters(findDuplicateClusters(newData.carers));
+  }, []);
+
+  const handleDismissCluster = useCallback((clusterId: string) => {
+    setDismissedClusterIds(prev => new Set([...prev, clusterId]));
   }, []);
 
   const handleActionStatusChange = useCallback(async (id: string, status: CorrectiveActionStatus) => {
@@ -178,6 +201,18 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
+            {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length > 0 && (
+              <Button
+                onClick={() => setShowMergeModal(true)}
+                className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/20"
+              >
+                <GitMerge className="w-4 h-4" />
+                Smart Merge
+                <span className="px-1.5 py-0.5 text-xs bg-white/20 rounded-full">
+                  {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length}
+                </span>
+              </Button>
+            )}
             <Button variant="outline" onClick={loadData} className="gap-2">
               <RefreshCw className="w-4 h-4" />
               Refresh
@@ -185,6 +220,34 @@ export default function DashboardPage() {
             <ExportButton carers={carers} />
           </div>
         </motion.div>
+
+        {/* Smart Merge notification banner */}
+        {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mb-4 flex items-center justify-between gap-4 px-4 py-3 rounded-xl bg-violet-50 border border-violet-200"
+          >
+            <div className="flex items-center gap-3">
+              <GitMerge className="w-4 h-4 text-violet-600 flex-shrink-0" />
+              <p className="text-sm text-violet-800">
+                <span className="font-semibold">
+                  {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length} possible duplicate
+                  {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length !== 1 ? 's' : ''} detected.
+                </span>{' '}
+                ZenComply found carer files that may belong to the same person.
+              </p>
+            </div>
+            <Button
+              onClick={() => setShowMergeModal(true)}
+              size="sm"
+              className="flex-shrink-0 bg-violet-600 hover:bg-violet-700 text-white text-xs gap-1.5"
+            >
+              <GitMerge className="w-3.5 h-3.5" />
+              Review now
+            </Button>
+          </motion.div>
+        )}
 
         {/* Metrics */}
         {metrics && (
@@ -266,6 +329,18 @@ export default function DashboardPage() {
             </GlassCard>
           )}
         </motion.div>
+
+        {/* Smart Merge Modal */}
+        <AnimatePresence>
+          {showMergeModal && (
+            <MergeCarersModal
+              clusters={duplicateClusters.filter(c => !dismissedClusterIds.has(c.id))}
+              onMerge={handleMerge}
+              onDismiss={handleDismissCluster}
+              onClose={() => setShowMergeModal(false)}
+            />
+          )}
+        </AnimatePresence>
 
         {/* HSE Notes */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>

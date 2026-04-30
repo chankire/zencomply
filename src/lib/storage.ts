@@ -4,6 +4,7 @@ import { encryptData, decryptData, isEncryptionAvailable } from './encryption';
 import { logAuditEvent } from './audit-log';
 import { getDemoCarerConditions } from './demo-data';
 import { getCurrentUser } from './demo-auth';
+import { lookupCanonical, addLearnedMerge } from './learned-merges';
 
 const STORAGE_VERSION = '2.0.0';
 
@@ -102,7 +103,20 @@ export async function saveStorageData(data: StorageData): Promise<void> {
  */
 export async function addDocuments(documents: ExtractedDocument[]): Promise<StorageData> {
   const current = await getStorageData();
-  const allDocuments = [...current.documents, ...documents];
+
+  // Apply learned name equivalences: if Claude extracted a name we've seen
+  // before (confirmed via Smart Merge), auto-tag with the canonical name.
+  // This is how the system "learns" from past merge confirmations.
+  const resolvedDocuments = documents.map(doc => {
+    if (doc.carerNameHint) return doc; // already has an explicit override — don't touch
+    const canonical = lookupCanonical(doc.personName);
+    if (canonical) {
+      return { ...doc, carerNameHint: canonical };
+    }
+    return doc;
+  });
+
+  const allDocuments = [...current.documents, ...resolvedDocuments];
 
   // Use demo conditions if available
   const conditionsMap = getDemoCarerConditions();
@@ -245,6 +259,81 @@ export async function clearStorage(): Promise<void> {
 export async function hasDemoData(): Promise<boolean> {
   const data = await getStorageData();
   return data.documents.length > 0;
+}
+
+/**
+ * Merge multiple carer cards into one canonical carer.
+ *
+ * All documents belonging to the merging carers are re-tagged with the
+ * canonical name as their carerNameHint, so groupDocumentsByPerson will
+ * unite them under a single carer card going forward.
+ *
+ * Also records the confirmed name equivalences so future uploads of the
+ * same carer are automatically grouped without user intervention.
+ */
+export async function mergeCarers(
+  canonicalName: string,
+  carerIds: string[]
+): Promise<StorageData> {
+  const data = await getStorageData();
+
+  // Collect all documents belonging to the merging carers
+  const mergingCarers = data.carers.filter(c => carerIds.includes(c.id));
+  if (mergingCarers.length === 0) return data;
+
+  const mergingDocIds = new Set(mergingCarers.flatMap(c => c.documents.map(d => d.id)));
+
+  // Collect all unique extracted person names for learning
+  const allExtractedNames = [
+    ...new Set(
+      mergingCarers.flatMap(c => [
+        c.name,
+        ...c.documents.map(d => d.personName).filter(Boolean),
+      ])
+    ),
+  ];
+
+  // Re-tag all merging documents with the canonical name
+  const updatedDocuments = data.documents.map(doc =>
+    mergingDocIds.has(doc.id)
+      ? { ...doc, carerNameHint: canonicalName }
+      : doc
+  );
+
+  // Regroup and regenerate corrective actions
+  const conditionsMap = getDemoCarerConditions();
+  const newCarers = groupDocumentsByPerson(updatedDocuments, conditionsMap);
+  const correctiveActions: CorrectiveAction[] = [];
+  newCarers.forEach(c => correctiveActions.push(...generateCorrectiveActions(c)));
+
+  const newData: StorageData = {
+    documents: updatedDocuments,
+    carers: newCarers,
+    correctiveActions,
+    lastUpdated: new Date().toISOString(),
+    version: STORAGE_VERSION,
+  };
+
+  await saveStorageData(newData);
+
+  // Persist the confirmed name equivalences — future uploads auto-grouped
+  addLearnedMerge(canonicalName, allExtractedNames);
+
+  await logAuditEvent(
+    'CARER_MERGED',
+    `Merged ${carerIds.length} duplicate carer records into: ${canonicalName}`,
+    {
+      details: {
+        canonicalName,
+        mergedCarerIds: carerIds,
+        mergedCarerNames: mergingCarers.map(c => c.name),
+        documentCount: mergingDocIds.size,
+        learnedVariants: allExtractedNames.length,
+      },
+    }
+  );
+
+  return newData;
 }
 
 function createEmptyStorage(): StorageData {

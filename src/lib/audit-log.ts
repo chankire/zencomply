@@ -18,6 +18,7 @@ export type AuditEventType =
   | 'DOCUMENT_ANALYZED'
   | 'DOCUMENT_DELETED'
   | 'CARER_DELETED'
+  | 'CARER_MERGED'
   | 'DATA_EXPORTED'
   | 'DATA_CLEARED'
   | 'DATA_IMPORTED'
