@@ -12,7 +12,7 @@ import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, Gla
 import { UploadProgress, ExtractedDocument } from '@/types';
 import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
 import { storeFileForPreview } from '@/lib/file-store';
-import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle } from 'lucide-react';
+import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle, User, X } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 import { isDemoUser } from '@/lib/demo-auth';
 
@@ -83,8 +83,21 @@ export default function UploadPage() {
         });
 
         if (!response.ok) {
-          const error = await response.json();
-          throw new Error(error.error || 'Analysis failed');
+          // Vercel infrastructure may return plain-text errors (e.g. 413 Entity Too Large)
+          // before our code runs — handle non-JSON responses gracefully
+          const contentType = response.headers.get('content-type') ?? '';
+          let errorMessage = `Analysis failed (${response.status})`;
+          if (contentType.includes('application/json')) {
+            try {
+              const err = await response.json();
+              errorMessage = err.error || errorMessage;
+            } catch { /* ignore */ }
+          } else if (response.status === 413) {
+            errorMessage = 'File too large — please keep files under 4.5 MB. Compress the PDF before uploading.';
+          } else if (response.status === 504 || response.status === 502) {
+            errorMessage = 'Processing timed out — the document may be too complex. Try a smaller file.';
+          }
+          throw new Error(errorMessage);
         }
 
         const { document } = await response.json();
@@ -130,17 +143,21 @@ export default function UploadPage() {
     setIsProcessing(false);
   }, []);
 
+  // Carer name entered manually before upload — takes priority over folder name
+  const [carerName, setCarerName] = useState('');
   const [pendingCarerHint, setPendingCarerHint] = useState<string | undefined>();
 
   const handleFilesSelected = useCallback(async (selectedFiles: File[], carerNameHint?: string) => {
+    // Manual carer name always wins over folder-derived hint
+    const effectiveHint = carerName.trim() || carerNameHint;
     if (hasExistingData) {
       setPendingFiles(selectedFiles);
-      setPendingCarerHint(carerNameHint);
+      setPendingCarerHint(effectiveHint);
       setShowDemoWarning(true);
     } else {
-      await processFiles(selectedFiles, carerNameHint);
+      await processFiles(selectedFiles, effectiveHint);
     }
-  }, [hasExistingData, processFiles]);
+  }, [carerName, hasExistingData, processFiles]);
 
   const handleReplaceAndUpload = useCallback(async () => {
     setShowDemoWarning(false);
@@ -267,7 +284,41 @@ export default function UploadPage() {
             transition={{ delay: 0.3 }}
           >
             <GlassCard className="mb-8">
-              <GlassCardContent className="pt-8 pb-8">
+              <GlassCardContent className="pt-6 pb-8">
+                {/* Carer name prompt — set once, persists across sub-folder uploads */}
+                <div className="mb-6">
+                  <label className="block text-sm font-semibold text-slate-700 mb-2">
+                    <User className="inline w-4 h-4 mr-1.5 text-blue-500" />
+                    Who are these documents for?
+                    <span className="ml-2 font-normal text-slate-400 text-xs">(optional — paste from OneTouch)</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={carerName}
+                      onChange={e => setCarerName(e.target.value)}
+                      placeholder="e.g. Jerry O Gorman"
+                      disabled={isProcessing}
+                      className="w-full px-4 py-2.5 pr-10 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    />
+                    {carerName && (
+                      <button
+                        onClick={() => setCarerName('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        title="Clear carer name"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                  {carerName.trim() && (
+                    <p className="mt-1.5 text-xs text-blue-600 flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />
+                      All uploaded documents will be grouped under <strong>{carerName.trim()}</strong>
+                    </p>
+                  )}
+                </div>
+
                 <DropZone
                   onFilesSelected={handleFilesSelected}
                   disabled={isProcessing}
@@ -446,7 +497,7 @@ export default function UploadPage() {
                 </motion.div>
                 <h3 className="font-bold text-gray-900 mb-2 text-lg">HSE Audit V3.5 Ready</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  8 scored sections, 50+ questions, 5-tier scoring
+                  7 scored sections, 40+ questions, 5-tier scoring
                 </p>
               </GlassCardContent>
             </GlassCard>

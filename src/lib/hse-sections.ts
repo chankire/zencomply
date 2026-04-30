@@ -78,6 +78,13 @@ export const HSE_SECTIONS: HSESectionDefinition[] = [
         conditionalOn: 'livedAbroad',
         specification: 'Required for any period of residence abroad exceeding 6 months.',
       },
+      {
+        ref: '2.3',
+        text: 'If the carer is a non-EEA national, is there evidence of legal right to work on file (GNIB card / IRP card / Labour Market Entry Letter / Blue Card)?',
+        requiredDocTypes: ['gnib_card', 'irp_card', 'labour_market_entry_letter', 'blue_card'],
+        orLogic: true,
+        specification: 'GNIB card (legacy) or Irish Residence Permit (IRP) for non-EEA nationals. Asylum seekers may hold a Labour Market Entry Letter and Blue Card. Any one document satisfies this requirement.',
+      },
     ],
   },
 

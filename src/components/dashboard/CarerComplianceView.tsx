@@ -165,7 +165,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
             <div>
               <p className="text-sm font-semibold text-red-800 mb-1">Possible Wrong-Person Documents</p>
               <p className="text-xs text-red-700 mb-2">
-                The name on the following document(s) is significantly different from the folder name. Please verify these belong to this carer before relying on them for audit purposes.
+                ZenComply detected a significant name difference on the following document(s). Please verify these belong to this carer before relying on them for audit purposes.
               </p>
               <ul className="space-y-1">
                 {carer.documents
@@ -195,7 +195,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
             <div>
               <p className="text-sm font-semibold text-amber-800 mb-1">Document Review Required</p>
               <p className="text-xs text-amber-700 mb-2">
-                The AI flagged the following documents for manual review. Please verify the originals with the issuing body before relying on them for audit purposes.
+                ZenComply flagged the following documents for manual review. Please verify the originals with the issuing body before relying on them for audit purposes.
               </p>
               <ul className="space-y-1">
                 {carer.documents.filter(d => d.fraudRiskLevel === 'high').map(d => (
@@ -286,7 +286,7 @@ export function CarerComplianceView({ carer }: CarerComplianceViewProps) {
         </div>
       )}
 
-      {/* HSE Scored Sections (sections 6 & 8 excluded — tracked at org level) */}
+      {/* HSE Scored Sections (sections 6, 8 & 10 excluded — tracked at org level or outside document scope) */}
       <div className="space-y-2">
         {scoredSections.map(score => (
           <HSESectionCard

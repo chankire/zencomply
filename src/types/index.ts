@@ -35,6 +35,11 @@ export type DocumentType =
   | 'infection_control'
   | 'dementia_care'
   | 'food_safety'
+  // Section 2: Immigration status (non-EEA carers)
+  | 'gnib_card'
+  | 'irp_card'
+  | 'labour_market_entry_letter'
+  | 'blue_card'
   // Section 6: Insurance & Indemnity
   | 'insurance'
   | 'professional_registration'

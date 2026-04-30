@@ -12,7 +12,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "ZenComplyAI — HSE Compliance Platform",
-  description: "AI-powered compliance management for Irish home care providers. HSE Audit Tool V3.5 — 8 scored sections, 50+ questions, 5-tier scoring. Reduce carer audit time by 97%.",
+  description: "AI-powered compliance management for Irish home care providers. HSE Audit Tool V3.5 — 7 scored sections, 40+ questions, 5-tier scoring. Reduce carer audit time by 97%.",
   keywords: ["HSE", "compliance", "healthcare", "Ireland", "home care", "carers", "audit tool", "ZenComplyAI"],
   authors: [{ name: "ZenComplyAI" }],
   openGraph: {

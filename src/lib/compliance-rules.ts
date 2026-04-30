@@ -67,11 +67,29 @@ export function getRequiredDocuments(): ComplianceRule[] {
 
 // ============================================================================
 // HSE Section Exclusions
-// Section 6 (Insurance & Indemnity) — org-level, not per-carer
-// Section 8 (Supervision & Performance) — tracked in OneTouch, not in document folders
+// Section 6  (Insurance & Indemnity)    — org-level, not per-carer
+// Section 8  (Supervision & Performance) — tracked in OneTouch
+// Section 10 (Ongoing Compliance & CPD) — all questions removed per client feedback
 // ============================================================================
 
-export const EXCLUDED_HSE_SECTION_NUMBERS: readonly number[] = [6, 8];
+export const EXCLUDED_HSE_SECTION_NUMBERS: readonly number[] = [6, 8, 10];
+
+// ============================================================================
+// HSE Question Exclusions (individual questions removed per client feedback)
+// 4.2 — Professional registration (NMBI/CORU) — not applicable for home carers
+// 4.3 — Individual training plan — duplicated by other scoring
+// 5.4 — Safe Administration of Medication — tracked separately
+// 5.5 — Fire Safety training — tracked separately
+// 5.6 — First Aid / CPR training — tracked separately
+// ============================================================================
+
+export const EXCLUDED_HSE_QUESTION_REFS: readonly string[] = [
+  '4.2', // Professional registration (NMBI/CORU)
+  '4.3', // Individual training plan on file (duplicated)
+  '5.4', // Safe Administration of Medication
+  '5.5', // Fire Safety training
+  '5.6', // First Aid / CPR training
+];
 
 // ============================================================================
 // HSE Tier Calculation
@@ -235,7 +253,12 @@ export function calculateHSESectionScore(
   documents: ExtractedDocument[],
   conditions: CarerConditions
 ): HSESectionScore {
-  const questionResults = section.questions.map(q => evaluateQuestion(q, documents, conditions));
+  // Filter out individually excluded questions before scoring
+  const activeQuestions = section.questions.filter(
+    q => !EXCLUDED_HSE_QUESTION_REFS.includes(q.ref)
+  );
+
+  const questionResults = activeQuestions.map(q => evaluateQuestion(q, documents, conditions));
 
   const applicableQuestions = questionResults.filter(r => !r.notApplicable);
   const compliantQuestions = applicableQuestions.filter(r => r.compliant).length;
@@ -249,7 +272,7 @@ export function calculateHSESectionScore(
   return {
     sectionNumber: section.sectionNumber,
     sectionName: section.sectionName,
-    totalQuestions: section.questions.length,
+    totalQuestions: activeQuestions.length,
     compliantQuestions,
     notApplicableQuestions,
     percentage,
@@ -309,7 +332,7 @@ export function generateCorrectiveActions(carer: Carer): CorrectiveAction[] {
     if (EXCLUDED_HSE_SECTION_NUMBERS.includes(section.sectionNumber)) return;
 
     section.questionResults
-      .filter(r => !r.compliant && !r.notApplicable && r.gap)
+      .filter(r => !r.compliant && !r.notApplicable && r.gap && !EXCLUDED_HSE_QUESTION_REFS.includes(r.questionRef))
       .forEach(result => {
         // Determine priority based on section and nature of gap
         let priority: CorrectiveAction['priority'] = 'medium';
