@@ -282,6 +282,52 @@ export function loginWithMicrosoft(
   return { success: true, user: demoUser };
 }
 
+/**
+ * Check if an email has a resettable account.
+ * Returns false for the demo admin (hardcoded) and Microsoft SSO accounts (no password).
+ */
+export function accountExists(email: string): boolean {
+  const emailNorm = email.trim().toLowerCase();
+  if (emailNorm === DEMO_CREDENTIALS.email.toLowerCase()) return false;
+  const users = getRegisteredUsers();
+  const user = users.find(u => u.email === emailNorm);
+  return !!user && user.passwordObf !== '';
+}
+
+/**
+ * Reset password for a registered user.
+ * Not available for the demo admin account or Microsoft SSO accounts.
+ */
+export function resetPassword(
+  email: string,
+  newPassword: string
+): { success: boolean; error?: string } {
+  const emailNorm = email.trim().toLowerCase();
+
+  if (emailNorm === DEMO_CREDENTIALS.email.toLowerCase()) {
+    return { success: false, error: 'This account cannot be reset here. Contact ZenComplyAI support.' };
+  }
+
+  const users = getRegisteredUsers();
+  const idx = users.findIndex(u => u.email === emailNorm);
+
+  if (idx === -1) {
+    return { success: false, error: 'No account found with that email address.' };
+  }
+
+  if (users[idx].passwordObf === '') {
+    return { success: false, error: 'This account uses Microsoft sign-in. Please sign in with Microsoft instead.' };
+  }
+
+  if (newPassword.length < 8) {
+    return { success: false, error: 'Password must be at least 8 characters.' };
+  }
+
+  users[idx].passwordObf = obfuscate(newPassword, emailNorm);
+  saveRegisteredUsers(users);
+  return { success: true };
+}
+
 /** Validates credentials without creating a session (used internally) */
 export function validateCredentials(email: string, password: string): boolean {
   const emailNorm = email.trim().toLowerCase();

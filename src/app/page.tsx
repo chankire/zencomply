@@ -15,9 +15,11 @@ import { storeFileForPreview } from '@/lib/file-store';
 import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle, User, X } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 import { isDemoUser } from '@/lib/demo-auth';
+import { OnboardingWizard, useOnboarding } from '@/components/onboarding/OnboardingWizard';
 
 export default function UploadPage() {
   const router = useRouter();
+  const { show: showOnboarding, dismiss: dismissOnboarding } = useOnboarding();
   const [files, setFiles] = useState<UploadProgress[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoadingDemo, setIsLoadingDemo] = useState(false);
@@ -217,6 +219,9 @@ export default function UploadPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-teal-50">
       <Header />
+
+      {/* First-time onboarding wizard — shows once per account */}
+      {showOnboarding && <OnboardingWizard onDismiss={dismissOnboarding} />}
 
       {/* Demo data warning dialog */}
       {showDemoWarning && (

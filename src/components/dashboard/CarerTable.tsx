@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 interface CarerTableProps {
   carers: Carer[];
   initialFilter?: 'all' | ComplianceStatus;
+  onDeleteCarer?: (carerId: string) => Promise<void>;
 }
 
 type SortOption = 'name' | 'tier' | 'documents' | 'percentage';
@@ -25,7 +26,7 @@ type FilterOption = 'all' | HSETier;
 
 const TIER_ORDER: Record<HSETier, number> = { black: 0, purple: 1, orange: 2, yellow: 3, green: 4 };
 
-export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
+export function CarerTable({ carers, initialFilter = 'all', onDeleteCarer }: CarerTableProps) {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterOption>('all');
   const [sort, setSort] = useState<SortOption>('tier');
@@ -158,6 +159,7 @@ export function CarerTable({ carers, initialFilter = 'all' }: CarerTableProps) {
           carer={selectedCarer}
           open={!!selectedCarer}
           onClose={() => setSelectedCarer(null)}
+          onDelete={onDeleteCarer}
         />
       )}
     </div>

@@ -12,7 +12,7 @@ import { ExportButton } from '@/components/export/ExportButton';
 import { Button } from '@/components/ui/button';
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { Carer, ComplianceMetrics as Metrics, CorrectiveAction, CorrectiveActionStatus } from '@/types';
-import { getCarers, getCorrectiveActions, updateCorrectiveAction } from '@/lib/storage';
+import { getCarers, getCorrectiveActions, updateCorrectiveAction, deleteCarer } from '@/lib/storage';
 import { calculateMetrics } from '@/lib/compliance-rules';
 import { Upload, RefreshCw, Sparkles, TrendingUp, Calendar, Users, Building2, BarChart3, ClipboardList, UserCheck } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
@@ -72,6 +72,13 @@ export default function DashboardPage() {
     await loadDemoData();
     loadData();
   }, [loadData]);
+
+  const handleDeleteCarer = useCallback(async (carerId: string) => {
+    const newData = await deleteCarer(carerId);
+    setCarers(newData.carers);
+    setMetrics(calculateMetrics(newData.carers));
+    setCorrectiveActions(newData.correctiveActions);
+  }, []);
 
   const handleActionStatusChange = useCallback(async (id: string, status: CorrectiveActionStatus) => {
     await updateCorrectiveAction(id, { status });
@@ -240,7 +247,7 @@ export default function DashboardPage() {
                 </div>
               </GlassCardHeader>
               <GlassCardContent>
-                <CarerTable carers={carers} />
+                <CarerTable carers={carers} onDeleteCarer={handleDeleteCarer} />
               </GlassCardContent>
             </GlassCard>
           )}

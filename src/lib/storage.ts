@@ -190,6 +190,40 @@ export async function updateCorrectiveAction(
 }
 
 /**
+ * Delete a single carer and all their documents, then recalculate
+ */
+export async function deleteCarer(carerId: string): Promise<StorageData> {
+  const data = await getStorageData();
+  const carer = data.carers.find(c => c.id === carerId);
+  if (!carer) return data;
+
+  // Remove all documents that belong to this carer
+  const carerDocIds = new Set(carer.documents.map(d => d.id));
+  const remainingDocs = data.documents.filter(d => !carerDocIds.has(d.id));
+
+  // Recalculate carers and corrective actions from remaining documents
+  const conditionsMap = getDemoCarerConditions();
+  const newCarers = groupDocumentsByPerson(remainingDocs, conditionsMap);
+  const correctiveActions: CorrectiveAction[] = [];
+  newCarers.forEach(c => correctiveActions.push(...generateCorrectiveActions(c)));
+
+  const newData: StorageData = {
+    documents: remainingDocs,
+    carers: newCarers,
+    correctiveActions,
+    lastUpdated: new Date().toISOString(),
+    version: STORAGE_VERSION,
+  };
+
+  await saveStorageData(newData);
+  await logAuditEvent('CARER_DELETED', `Carer deleted: ${carer.name}`, {
+    details: { carerId, carerName: carer.name, documentCount: carer.documents.length },
+  });
+
+  return newData;
+}
+
+/**
  * Clear all stored data
  */
 export async function clearStorage(): Promise<void> {
