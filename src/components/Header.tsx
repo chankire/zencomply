@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Shield, LayoutDashboard, Upload, FileText, LogOut, User } from 'lucide-react';
+import { Shield, LayoutDashboard, Upload, FileText, LogOut, User, FlaskConical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from './AuthGuard';
 import { demoLogout } from '@/lib/demo-auth';
@@ -76,6 +76,14 @@ export function Header() {
 
           {/* HSE Badge & User Menu */}
           <div className="hidden md:flex items-center gap-3">
+            {user?.isDemo && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 rounded-full border border-amber-200">
+                <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
+                <span className="text-xs font-medium text-amber-700">
+                  Demo Account
+                </span>
+              </div>
+            )}
             <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
               <FileText className="w-4 h-4 text-emerald-600" />
               <span className="text-xs font-medium text-emerald-700">

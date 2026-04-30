@@ -17,6 +17,7 @@ import { calculateMetrics } from '@/lib/compliance-rules';
 import { Upload, RefreshCw, Sparkles, TrendingUp, Calendar, Users, Building2, BarChart3, ClipboardList, UserCheck, GitMerge } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
 import { useAuth } from '@/components/AuthGuard';
+import { isDemoUser } from '@/lib/demo-auth';
 import { cn } from '@/lib/utils';
 import { findDuplicateClusters, DuplicateCluster } from '@/lib/name-matching';
 import { mergeCarers } from '@/lib/storage';
@@ -33,6 +34,7 @@ export default function DashboardPage() {
   const [correctiveActions, setCorrectiveActions] = useState<CorrectiveAction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const isDemo = isDemoUser();
   const [duplicateClusters, setDuplicateClusters] = useState<DuplicateCluster[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [dismissedClusterIds, setDismissedClusterIds] = useState<Set<string>>(new Set());
@@ -148,10 +150,12 @@ export default function DashboardPage() {
                 <Upload className="w-4 h-4" />
                 Upload Documents
               </Button>
-              <Button variant="outline" onClick={handleLoadDemo} size="lg" className="gap-2">
-                <Sparkles className="w-4 h-4" />
-                Load Demo Data
-              </Button>
+              {isDemo && (
+                <Button variant="outline" onClick={handleLoadDemo} size="lg" className="gap-2">
+                  <Sparkles className="w-4 h-4" />
+                  Load Demo Data
+                </Button>
+              )}
             </div>
           </motion.div>
         </main>
