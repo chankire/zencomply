@@ -114,6 +114,11 @@ export default function UploadPage() {
         const { document } = await response.json();
         processedDocs.push(document);
 
+        // Persist each document immediately so dashboard sees it even if user
+        // navigates away before the full batch completes (fixes data loss race condition)
+        await addDocuments([document]);
+        setHasExistingData(true);
+
         // Store file in memory for preview on dashboard (session only, not persisted)
         try { await storeFileForPreview(document.id, file); } catch { /* non-critical */ }
 
@@ -143,12 +148,6 @@ export default function UploadPage() {
           )
         );
       }
-    }
-
-    // Save all processed documents
-    if (processedDocs.length > 0) {
-      await addDocuments(processedDocs);
-      setHasExistingData(true);
     }
 
     setIsProcessing(false);
