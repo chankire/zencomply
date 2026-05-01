@@ -3,10 +3,10 @@
  * Uses AES-256-GCM for authenticated encryption
  *
  * SECURITY NOTES:
- * - Encryption key stored in sessionStorage (ephemeral - cleared on browser close)
+ * - Encryption key stored in localStorage (persists across browser restarts)
  * - Uses Web Crypto API (FIPS 140-2 compliant in modern browsers)
  * - This is defense-in-depth; not a substitute for server-side security
- * - For production, consider key derivation from user password or hardware security
+ * - For production, key derivation from user credentials (post-database migration)
  */
 
 const ENCRYPTION_ALGORITHM = 'AES-GCM';
@@ -26,11 +26,13 @@ export function isEncryptionAvailable(): boolean {
 }
 
 /**
- * Generate a new encryption key or retrieve existing from sessionStorage
+ * Generate a new encryption key or retrieve existing from localStorage.
+ * Storing in localStorage (not sessionStorage) ensures encrypted carer data
+ * survives browser close/reopen — critical for multi-session pilot use.
  */
 async function getOrCreateEncryptionKey(): Promise<CryptoKey> {
-  // Try to retrieve existing key from sessionStorage
-  const storedKeyData = sessionStorage.getItem(SESSION_KEY_NAME);
+  // Try to retrieve existing key from localStorage
+  const storedKeyData = localStorage.getItem(SESSION_KEY_NAME);
 
   if (storedKeyData) {
     try {
@@ -59,9 +61,9 @@ async function getOrCreateEncryptionKey(): Promise<CryptoKey> {
     ['encrypt', 'decrypt']
   );
 
-  // Store in sessionStorage for session persistence
+  // Persist in localStorage so it survives browser restarts
   const exportedKey = await crypto.subtle.exportKey('jwk', key);
-  sessionStorage.setItem(SESSION_KEY_NAME, JSON.stringify(exportedKey));
+  localStorage.setItem(SESSION_KEY_NAME, JSON.stringify(exportedKey));
 
   return key;
 }
@@ -149,11 +151,11 @@ export async function decryptData(encryptedData: string): Promise<string> {
 }
 
 /**
- * Clear the encryption key from sessionStorage
- * This will make existing encrypted data unrecoverable
+ * Clear the encryption key from localStorage.
+ * This will make existing encrypted data unrecoverable — only call on full data wipe.
  */
 export function clearEncryptionKey(): void {
-  sessionStorage.removeItem(SESSION_KEY_NAME);
+  localStorage.removeItem(SESSION_KEY_NAME);
 }
 
 /**
