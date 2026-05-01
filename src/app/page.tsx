@@ -315,7 +315,7 @@ export default function UploadPage() {
                       type="text"
                       value={carerName}
                       onChange={e => setCarerName(e.target.value)}
-                      placeholder="e.g. Jerry O Gorman  — paste from OneTouch"
+                      placeholder="e.g. Brigid O'Sullivan"
                       disabled={isProcessing}
                       className="w-full pl-9 pr-10 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                     />
