@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0ea5e9"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+  <!-- Background rounded square -->
+  <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <!-- Ensō arc: r=21, 320° drawn, 40° gap at ~5 o'clock, draws in on load -->
+  <circle cx="32" cy="32" r="21" fill="none" stroke="white" stroke-width="5"
+    stroke-linecap="round" stroke-dasharray="117.3 14.7" stroke-dashoffset="-62.3" opacity="0.92">
+    <animate attributeName="stroke-dashoffset"
+      from="-179.6" to="-62.3" dur="0.85s" fill="freeze"
+      calcMode="spline" keyTimes="0;1" keySplines="0.25 0.1 0.25 1"/>
+  </circle>
+  <!-- ZC monogram centered -->
+  <text x="32" y="32" text-anchor="middle" dominant-baseline="central"
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif"
+    font-weight="800" font-size="19" fill="white" letter-spacing="0.5">ZC</text>
+</svg>
