@@ -14,8 +14,9 @@ import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
 import { storeFileForPreview } from '@/lib/file-store';
 import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle, User, X } from 'lucide-react';
 import { loadDemoData } from '@/lib/demo-data';
-import { isDemoUser } from '@/lib/demo-auth';
+import { isDemoUser, getCurrentUser } from '@/lib/demo-auth';
 import { OnboardingWizard, useOnboarding } from '@/components/onboarding/OnboardingWizard';
+import { CarerCombobox, StaffMember } from '@/components/upload/CarerCombobox';
 
 export default function UploadPage() {
   const router = useRouter();
@@ -28,11 +29,29 @@ export default function UploadPage() {
   const [showDemoWarning, setShowDemoWarning] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [isDemo, setIsDemo] = useState(false);
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
 
-  // Check for existing data and user type on mount
+  // Check for existing data, user type, and fetch org staff list on mount
   useEffect(() => {
     hasDemoData().then(setHasExistingData);
     setIsDemo(isDemoUser());
+
+    // Fetch org-specific carer name list (returns empty array if not authorised)
+    const user = getCurrentUser();
+    if (user?.email) {
+      fetch('/api/staff-names', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email }),
+      })
+        .then(r => r.json())
+        .then(data => {
+          if (Array.isArray(data.carers) && data.carers.length > 0) {
+            setStaffList(data.carers as StaffMember[]);
+          }
+        })
+        .catch(() => { /* non-critical — falls back to free-text input */ });
+    }
   }, []);
 
   const processFiles = useCallback(async (selectedFiles: File[], carerNameHint?: string) => {
@@ -298,37 +317,50 @@ export default function UploadPage() {
           >
             <GlassCard className="mb-8">
               <GlassCardContent className="pt-6 pb-8">
-                {/* Carer name — Step 1 before upload */}
+                {/* Step 1: Select carer before upload */}
                 <div className={`mb-6 rounded-xl border-2 p-4 transition-colors ${carerName.trim() ? 'border-blue-400 bg-blue-50' : 'border-dashed border-slate-300 bg-slate-50'}`}>
                   <div className="flex items-center gap-2 mb-3">
                     <div className="w-6 h-6 rounded-full bg-blue-600 flex items-center justify-center flex-shrink-0">
                       <span className="text-white text-xs font-bold">1</span>
                     </div>
                     <label className="text-sm font-bold text-slate-800">
-                      Enter the carer&apos;s name
+                      {staffList.length > 0 ? 'Select the carer' : 'Enter the carer’s name'}
                     </label>
                     <span className="text-xs text-slate-400 font-normal">(then drop their documents below)</span>
                   </div>
-                  <div className="relative">
-                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="text"
+
+                  {staffList.length > 0 ? (
+                    /* Org staff list loaded — show searchable combobox */
+                    <CarerCombobox
+                      staffList={staffList}
                       value={carerName}
-                      onChange={e => setCarerName(e.target.value)}
-                      placeholder="e.g. Brigid O'Sullivan"
+                      onChange={setCarerName}
                       disabled={isProcessing}
-                      className="w-full pl-9 pr-10 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
                     />
-                    {carerName && (
-                      <button
-                        onClick={() => setCarerName('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                        title="Clear carer name"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
-                  </div>
+                  ) : (
+                    /* No staff list — free-text fallback */
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type="text"
+                        value={carerName}
+                        onChange={e => setCarerName(e.target.value)}
+                        placeholder="e.g. Brigid O'Sullivan"
+                        disabled={isProcessing}
+                        className="w-full pl-9 pr-10 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors shadow-sm"
+                      />
+                      {carerName && (
+                        <button
+                          onClick={() => setCarerName('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                          title="Clear carer name"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {carerName.trim() ? (
                     <p className="mt-2 text-xs text-blue-700 font-medium flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-blue-500 inline-block" />
@@ -336,7 +368,9 @@ export default function UploadPage() {
                     </p>
                   ) : (
                     <p className="mt-2 text-xs text-slate-500">
-                      Without a name, documents are grouped by the name ZenComply finds inside each file.
+                      {staffList.length > 0
+                        ? `Select a carer from your ${staffList.length}-person staff list before uploading.`
+                        : 'Without a name, documents are grouped by the name ZenComply finds inside each file.'}
                     </p>
                   )}
                 </div>
