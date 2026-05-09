@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { UploadProgress, ExtractedDocument } from '@/types';
 import { storeFileForPreview } from '@/lib/file-store';
-import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle, User, X } from 'lucide-react';
+import { ArrowRight, Sparkles, Trash2, Database, AlertCircle, User, X } from 'lucide-react';
 import { useAuth } from '@/components/AuthGuard';
 import { OnboardingWizard, useOnboarding } from '@/components/onboarding/OnboardingWizard';
 import { CarerCombobox, StaffMember } from '@/components/upload/CarerCombobox';
@@ -267,37 +267,16 @@ export default function UploadPage() {
         </div>
       )}
 
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {/* Hero section */}
+      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Page header */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="text-center mb-16"
+          transition={{ duration: 0.3 }}
+          className="mb-6"
         >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: "spring", stiffness: 200 }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-100 text-emerald-700 text-sm font-medium mb-6"
-          >
-            <Zap className="w-4 h-4" />
-            Save 97% of Audit Time
-          </motion.div>
-
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-gray-900 mb-6 tracking-tight">
-            HSE Compliance
-            <br />
-            <span className="bg-gradient-to-r from-sky-500 to-blue-600 bg-clip-text text-transparent">
-              Made Simple
-            </span>
-          </h1>
-
-          <p className="text-lg sm:text-xl text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Upload carer documents and let AI instantly verify HSE compliance.
-            <br />
-            <span className="text-blue-600 font-semibold">From 45 minutes to 5 minutes per carer audit.</span>
-          </p>
+          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Process Carer Documents</h1>
+          <p className="text-sm text-gray-500 mt-1">Select a carer and upload their documents for instant HSE compliance verification.</p>
         </motion.div>
 
         <div className="max-w-4xl mx-auto">
@@ -492,64 +471,6 @@ export default function UploadPage() {
             </motion.div>
           )}
 
-          {/* Features */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="mt-16 grid grid-cols-1 sm:grid-cols-3 gap-6"
-          >
-            <GlassCard hover={true} gradient="emerald" className="text-center">
-              <GlassCardContent className="pt-8 pb-8">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.6, type: "spring" }}
-                  className="mx-auto w-14 h-14 rounded-full bg-emerald-100 flex items-center justify-center mb-4"
-                >
-                  <Clock className="w-7 h-7 text-emerald-600" />
-                </motion.div>
-                <h3 className="font-bold text-gray-900 mb-2 text-lg">97% Time Savings</h3>
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  Automated extraction and compliance checking
-                </p>
-              </GlassCardContent>
-            </GlassCard>
-
-            <GlassCard hover={true} gradient="blue" className="text-center">
-              <GlassCardContent className="pt-8 pb-8">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.7, type: "spring" }}
-                  className="mx-auto w-14 h-14 rounded-full bg-blue-100 flex items-center justify-center mb-4"
-                >
-                  <FileSearch className="w-7 h-7 text-blue-600" />
-                </motion.div>
-                <h3 className="font-bold text-gray-900 mb-2 text-lg">AI-Powered Extraction</h3>
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  Automatically detects document types and dates
-                </p>
-              </GlassCardContent>
-            </GlassCard>
-
-            <GlassCard hover={true} gradient="purple" className="text-center">
-              <GlassCardContent className="pt-8 pb-8">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ delay: 0.8, type: "spring" }}
-                  className="mx-auto w-14 h-14 rounded-full bg-purple-100 flex items-center justify-center mb-4"
-                >
-                  <Shield className="w-7 h-7 text-purple-600" />
-                </motion.div>
-                <h3 className="font-bold text-gray-900 mb-2 text-lg">HSE Audit V3.5 Ready</h3>
-                <p className="text-sm text-gray-600 leading-relaxed">
-                  7 scored sections, 40+ questions, 5-tier scoring
-                </p>
-              </GlassCardContent>
-            </GlassCard>
-          </motion.div>
         </div>
       </main>
     </div>

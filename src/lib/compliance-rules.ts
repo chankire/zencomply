@@ -119,7 +119,7 @@ export function getHSETierColor(tier: HSETier): string {
     green: '#22c55e',
     yellow: '#eab308',
     orange: '#f97316',
-    purple: '#a855f7',
+    purple: '#dc2626', // visually red — green→yellow→orange→red→black traffic-light scale
     black: '#1e293b',
   };
   return colors[tier];
@@ -130,7 +130,7 @@ export function getHSETierBgClass(tier: HSETier): string {
     green: 'bg-green-500',
     yellow: 'bg-yellow-500',
     orange: 'bg-orange-500',
-    purple: 'bg-purple-500',
+    purple: 'bg-red-500',
     black: 'bg-slate-900',
   };
   return classes[tier];
@@ -141,7 +141,7 @@ export function getHSETierTextClass(tier: HSETier): string {
     green: 'text-green-700',
     yellow: 'text-yellow-700',
     orange: 'text-orange-700',
-    purple: 'text-purple-700',
+    purple: 'text-red-700',
     black: 'text-slate-900',
   };
   return classes[tier];
@@ -152,7 +152,7 @@ export function getHSETierBorderClass(tier: HSETier): string {
     green: 'border-green-300',
     yellow: 'border-yellow-300',
     orange: 'border-orange-300',
-    purple: 'border-purple-300',
+    purple: 'border-red-300',
     black: 'border-slate-700',
   };
   return classes[tier];
@@ -163,7 +163,7 @@ export function getHSETierBadgeClass(tier: HSETier): string {
     green: 'bg-green-100 text-green-800 border-green-300',
     yellow: 'bg-yellow-100 text-yellow-800 border-yellow-300',
     orange: 'bg-orange-100 text-orange-800 border-orange-300',
-    purple: 'bg-purple-100 text-purple-800 border-purple-300',
+    purple: 'bg-red-100 text-red-800 border-red-300',
     black: 'bg-slate-800 text-white border-slate-700',
   };
   return classes[tier];

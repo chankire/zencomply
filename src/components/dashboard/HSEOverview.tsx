@@ -1,9 +1,34 @@
 'use client';
 
-import { ComplianceMetrics as Metrics, Carer } from '@/types';
+import { ComplianceMetrics as Metrics, Carer, HSETier } from '@/types';
 import { getHSETierLabel, getHSETierColor, EXCLUDED_HSE_SECTION_NUMBERS } from '@/lib/compliance-rules';
-import { HSETierBadge } from './HSETierBadge';
+import { HSETierBadge, HSETierDot } from './HSETierBadge';
 import { cn } from '@/lib/utils';
+
+// ── Static tier class maps — Tailwind cannot resolve dynamic `bg-${tier}-*` at build time ──
+const TIER_BAR_BG: Record<string, string> = {
+  green: 'bg-green-100',
+  yellow: 'bg-yellow-100',
+  orange: 'bg-orange-100',
+  purple: 'bg-red-100',   // 'purple' tier displayed as red (traffic-light scale)
+  black: 'bg-slate-900',
+};
+
+const TIER_BAR_TEXT: Record<string, string> = {
+  green: 'text-green-700',
+  yellow: 'text-yellow-700',
+  orange: 'text-orange-700',
+  purple: 'text-red-700',
+  black: 'text-white',
+};
+
+const TIER_STACKED_BG: Record<string, string> = {
+  green: 'bg-green-500',
+  yellow: 'bg-yellow-500',
+  orange: 'bg-orange-500',
+  purple: 'bg-red-500',
+  black: 'bg-slate-800',
+};
 
 interface HSEOverviewProps {
   metrics: Metrics;
@@ -67,21 +92,42 @@ export function HSEOverview({ metrics, carers }: HSEOverviewProps) {
         {/* Tier Distribution */}
         <div className="lg:col-span-2 p-6 rounded-xl bg-white border shadow-sm">
           <h3 className="text-sm font-medium text-slate-500 mb-4">Carer Tier Distribution</h3>
-          <div className="grid grid-cols-5 gap-3">
+
+          {/* Proportional stacked bar — width reflects actual carer count per tier */}
+          {carers.length > 0 ? (
+            <div className="h-10 flex rounded-xl overflow-hidden gap-0.5 mb-3">
+              {(Object.entries(tierCounts) as [string, number][]).map(([tier, count]) => {
+                if (count === 0) return null;
+                const pct = (count / carers.length) * 100;
+                return (
+                  <div
+                    key={tier}
+                    className={cn(
+                      'flex items-center justify-center text-white text-sm font-bold transition-all',
+                      TIER_STACKED_BG[tier]
+                    )}
+                    style={{ width: `${pct}%` }}
+                    title={`${getHSETierLabel(tier as HSETier)}: ${count}`}
+                  >
+                    {pct > 8 ? count : ''}
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="h-10 rounded-xl bg-slate-100 mb-3 flex items-center justify-center">
+              <span className="text-xs text-slate-400">No carers yet</span>
+            </div>
+          )}
+
+          {/* Tier legend */}
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5 mb-5">
             {(Object.entries(tierCounts) as [string, number][]).map(([tier, count]) => (
-              <div key={tier} className="text-center">
-                <div className={cn(
-                  'w-full aspect-square rounded-xl flex items-center justify-center mb-2',
-                  tier === 'black' ? 'bg-slate-900' : `bg-${tier}-100`
-                )}>
-                  <span className={cn(
-                    'text-2xl font-bold',
-                    tier === 'black' ? 'text-white' : `text-${tier}-700`
-                  )}>
-                    {count}
-                  </span>
-                </div>
-                <p className="text-xs font-medium text-slate-600">{getHSETierLabel(tier as keyof typeof tierCounts)}</p>
+              <div key={tier} className="flex items-center gap-1.5">
+                <div className={cn('w-3 h-3 rounded-full', TIER_STACKED_BG[tier])} />
+                <span className="text-xs text-slate-600">
+                  {getHSETierLabel(tier as HSETier)}: <strong className={TIER_BAR_TEXT[tier]}>{count}</strong>
+                </span>
               </div>
             ))}
           </div>
@@ -115,12 +161,13 @@ export function HSEOverview({ metrics, carers }: HSEOverviewProps) {
             const tierColor = section.avgPercentage === 100 ? 'bg-green-500' :
               section.avgPercentage >= 85 ? 'bg-yellow-500' :
                 section.avgPercentage >= 50 ? 'bg-orange-500' :
-                  section.avgPercentage > 0 ? 'bg-purple-500' : 'bg-slate-800';
+                  section.avgPercentage > 0 ? 'bg-red-500' : 'bg-slate-800';
 
+            // text-yellow-700 (not 600) for WCAG AA contrast on white background
             const textColor = section.avgPercentage === 100 ? 'text-green-600' :
-              section.avgPercentage >= 85 ? 'text-yellow-600' :
+              section.avgPercentage >= 85 ? 'text-yellow-700' :
                 section.avgPercentage >= 50 ? 'text-orange-600' :
-                  section.avgPercentage > 0 ? 'text-purple-600' : 'text-slate-700';
+                  section.avgPercentage > 0 ? 'text-red-600' : 'text-slate-700';
 
             return (
               <div key={section.sectionNumber} className="flex items-center gap-3">

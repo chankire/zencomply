@@ -72,7 +72,7 @@ export function Header() {
             })}
           </nav>
 
-          {/* Badges & User Menu */}
+          {/* Badges & User Menu — desktop (md+) */}
           <div className="hidden md:flex items-center gap-3">
             {user?.isDemo && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 rounded-full border border-amber-200">
@@ -103,6 +103,43 @@ export function Header() {
                     <p className="text-sm font-medium text-slate-900">{user.name}</p>
                     <p className="text-xs text-slate-500">{user.email}</p>
                     <p className="text-xs text-slate-400 mt-1">{user.orgName}</p>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                  >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Sign out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
+
+          {/* User menu — mobile (<md): avatar button always visible so sign-out is accessible */}
+          <div className="flex md:hidden">
+            {user && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="sm" className="p-1.5">
+                    <div className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center">
+                      <User className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="sr-only">User menu</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-medium text-slate-900">{user.name}</p>
+                    <p className="text-xs text-slate-500">{user.email}</p>
+                    <p className="text-xs text-slate-400 mt-1">{user.orgName}</p>
+                    {user.isDemo && (
+                      <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 text-xs font-medium bg-amber-50 text-amber-700 rounded-full border border-amber-200">
+                        <FlaskConical className="w-3 h-3" />
+                        Demo
+                      </span>
+                    )}
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

@@ -187,18 +187,7 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-3">
-            {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length > 0 && (
-              <Button
-                onClick={() => setShowMergeModal(true)}
-                className="gap-2 bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/20"
-              >
-                <GitMerge className="w-4 h-4" />
-                Smart Merge
-                <span className="px-1.5 py-0.5 text-xs bg-white/20 rounded-full">
-                  {duplicateClusters.filter(c => !dismissedClusterIds.has(c.id)).length}
-                </span>
-              </Button>
-            )}
+            {/* Smart Merge button removed — the banner below is the single signal for duplicate detection */}
             <Button variant="outline" onClick={loadData} className="gap-2">
               <RefreshCw className="w-4 h-4" />
               Refresh
@@ -244,16 +233,21 @@ export default function DashboardPage() {
 
         {/* Tabs */}
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="mb-6">
-          <div className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+          <div role="tablist" aria-label="Dashboard sections" className="flex gap-1 p-1 bg-slate-100 rounded-lg w-fit">
             {tabs.map(tab => {
               const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-controls={`tabpanel-${tab.id}`}
+                  id={`tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
                     'flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors',
-                    activeTab === tab.id
+                    isActive
                       ? 'bg-white text-slate-900 shadow-sm'
                       : 'text-slate-600 hover:text-slate-900'
                   )}
@@ -263,7 +257,7 @@ export default function DashboardPage() {
                   {tab.count !== undefined && tab.count > 0 && (
                     <span className={cn(
                       'px-1.5 py-0.5 text-xs rounded-full',
-                      activeTab === tab.id ? 'bg-slate-100 text-slate-700' : 'bg-slate-200 text-slate-600'
+                      isActive ? 'bg-slate-100 text-slate-700' : 'bg-slate-200 text-slate-600'
                     )}>
                       {tab.count}
                     </span>
@@ -277,6 +271,9 @@ export default function DashboardPage() {
         {/* Tab content */}
         <motion.div
           key={activeTab}
+          id={`tabpanel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2 }}

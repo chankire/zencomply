@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { CorrectiveAction, CorrectiveActionStatus } from '@/types';
 import { cn } from '@/lib/utils';
 import { Search, AlertTriangle, Clock, CheckCircle2, ChevronRight, Filter } from 'lucide-react';
@@ -39,6 +39,21 @@ export function CorrectiveActionRegister({ actions, onStatusChange }: Corrective
   const [search, setSearch] = useState('');
   const [filterBy, setFilterBy] = useState<FilterBy>('all');
   const [groupBy, setGroupBy] = useState<GroupBy>('carer');
+  const [toast, setToast] = useState<{ message: string; id: number } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    const id = Date.now();
+    setToast({ message, id });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  const handleStatusChange = useCallback((id: string, status: CorrectiveActionStatus) => {
+    const label = statusConfig[status].label;
+    showToast(`Action marked as ${label.toLowerCase()}`);
+    onStatusChange?.(id, status);
+  }, [onStatusChange, showToast]);
 
   const openCount       = useMemo(() => actions.filter(a => a.status === 'open').length, [actions]);
   const inProgressCount = useMemo(() => actions.filter(a => a.status === 'in_progress').length, [actions]);
@@ -178,7 +193,7 @@ export function CorrectiveActionRegister({ actions, onStatusChange }: Corrective
                 )}
                 <div className="space-y-2">
                   {groupActions.map(action => (
-                    <ActionRow key={action.id} action={action} onStatusChange={onStatusChange} groupBy={groupBy} />
+                    <ActionRow key={action.id} action={action} onStatusChange={handleStatusChange} groupBy={groupBy} />
                   ))}
                 </div>
               </motion.div>
@@ -186,6 +201,25 @@ export function CorrectiveActionRegister({ actions, onStatusChange }: Corrective
           </AnimatePresence>
         </div>
       )}
+
+      {/* Toast notification — confirms status changes to the user */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            initial={{ opacity: 0, y: 16, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-slate-900 text-white text-sm font-medium rounded-xl shadow-lg pointer-events-none"
+            role="status"
+            aria-live="polite"
+          >
+            <CheckCircle2 className="w-4 h-4 text-green-400 flex-shrink-0" />
+            {toast.message}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -238,8 +272,8 @@ function ActionRow({
             S{action.sectionNumber}: {action.sectionName}
           </span>
 
-          {/* Question ref */}
-          <span className="text-xs font-mono text-slate-400">{action.questionRef}</span>
+          {/* Question ref — text-slate-600 for WCAG AA contrast (slate-400 fails at 2.7:1) */}
+          <span className="text-xs font-mono text-slate-600 font-medium">{action.questionRef}</span>
         </div>
 
         {/* Gap description */}

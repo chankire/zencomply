@@ -43,7 +43,7 @@ export function HSETierDot({ tier, size = 'md' }: HSETierDotProps) {
     green: 'bg-green-500',
     yellow: 'bg-yellow-500',
     orange: 'bg-orange-500',
-    purple: 'bg-purple-500',
+    purple: 'bg-red-500',
     black: 'bg-slate-900',
   };
 
