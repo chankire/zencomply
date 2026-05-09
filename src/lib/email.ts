@@ -6,7 +6,13 @@
 
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Lazy initialisation — avoids throwing during Next.js static build phase
+// when RESEND_API_KEY is not set in the build environment.
+function getResend(): Resend {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) throw new Error('RESEND_API_KEY is not configured');
+  return new Resend(key);
+}
 
 const FROM = 'ZenComplyAI <noreply@zencomplyai.com>';
 
@@ -28,6 +34,7 @@ export async function sendVerificationEmail(
 ): Promise<void> {
   const verifyUrl = `${APP_URL}/api/auth/verify-email?token=${token}`;
 
+  const resend = getResend();
   const { error } = await resend.emails.send({
     from: FROM,
     to,
