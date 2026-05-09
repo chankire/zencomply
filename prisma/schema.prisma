@@ -1,0 +1,164 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Organisation — top-level tenant. Each customer is one Organisation.
+// ============================================================================
+model Organisation {
+  id            String         @id @default(cuid())
+  name          String
+  domain        String?        @unique  // e.g. "rightathome.ie" for auto-gating
+  isDemo        Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  users         User[]
+  carers        Carer[]
+  staffMembers  StaffMember[]
+  auditLogs     AuditLog[]
+  learnedMerges LearnedMerge[]
+}
+
+// ============================================================================
+// User — an authenticated person within an Organisation
+// ============================================================================
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String
+  passwordHash String?      // null for SSO-only accounts
+  role         String       @default("user") // "admin" | "user"
+  orgId        String
+  org          Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+// ============================================================================
+// Carer — one per real person. Canonical name is the source of truth.
+// ============================================================================
+model Carer {
+  id                String             @id @default(cuid())
+  canonicalName     String
+  orgId             String
+  org               Organisation       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  documents         Document[]
+  correctiveActions CorrectiveAction[]
+  hsePercentage     Float              @default(0)
+  hseTier           String             @default("black")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([orgId])
+}
+
+// ============================================================================
+// Document — extracted metadata from one uploaded file
+// ============================================================================
+model Document {
+  id                  String   @id @default(cuid())
+  carerId             String
+  carer               Carer    @relation(fields: [carerId], references: [id], onDelete: Cascade)
+  orgId               String
+
+  // File info
+  fileName            String
+  fileType            String   // "pdf" | "docx" | "png" | "jpg"
+  uploadedAt          DateTime @default(now())
+  uploadedBy          String?  // user email
+
+  // AI-extracted fields
+  documentType        String
+  documentTypeDisplay String
+  personName          String
+  carerNameHint       String?
+  issueDate           String?
+  expiryDate          String?
+  certificateNumber   String?
+  courseName          String?
+  issuingOrganization String?
+  additionalNotes     String?
+
+  // Compliance
+  confidence          Float    @default(0)
+
+  // Fraud detection
+  fraudRiskLevel      String   @default("none")
+  fraudRiskFlags      String[]
+
+  // Full AI response for audit trail
+  rawExtraction       Json?
+
+  @@index([carerId])
+  @@index([orgId])
+}
+
+// ============================================================================
+// CorrectiveAction — auto-generated gap remediation task
+// ============================================================================
+model CorrectiveAction {
+  id            String    @id @default(cuid())
+  orgId         String
+  carerId       String
+  carer         Carer     @relation(fields: [carerId], references: [id], onDelete: Cascade)
+  carerName     String
+  sectionNumber Int
+  sectionName   String
+  questionRef   String
+  gap           String
+  status        String    @default("open") // "open" | "in_progress" | "resolved"
+  priority      String    @default("medium") // "critical" | "high" | "medium" | "low"
+  assignedTo    String?
+  deadline      String?
+  notes         String?
+  resolvedAt    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([orgId])
+  @@index([carerId])
+}
+
+// ============================================================================
+// StaffMember — canonical name list uploaded by the organisation (e.g. RAH)
+// ============================================================================
+model StaffMember {
+  id     String       @id  // Employee number from HR system
+  name   String
+  orgId  String
+  org    Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([orgId])
+}
+
+// ============================================================================
+// LearnedMerge — confirmed name→variant mappings for Smart Merge
+// ============================================================================
+model LearnedMerge {
+  id          String       @id @default(cuid())
+  orgId       String
+  org         Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  canonical   String
+  variants    String[]
+  confirmedAt DateTime     @default(now())
+
+  @@unique([orgId, canonical])
+}
+
+// ============================================================================
+// AuditLog — immutable event log per organisation
+// ============================================================================
+model AuditLog {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId    String?
+  eventType String
+  eventData Json?
+  createdAt DateTime     @default(now())
+
+  @@index([orgId, createdAt])
+}
