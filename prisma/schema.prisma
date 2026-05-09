@@ -26,15 +26,29 @@ model Organisation {
 // User — an authenticated person within an Organisation
 // ============================================================================
 model User {
-  id           String       @id @default(cuid())
-  email        String       @unique
-  name         String
-  passwordHash String?      // null for SSO-only accounts
-  role         String       @default("user") // "admin" | "user"
-  orgId        String
-  org          Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
+  id                  String                    @id @default(cuid())
+  email               String                    @unique
+  name                String
+  passwordHash        String?                   // null for SSO-only accounts
+  role                String                    @default("user") // "admin" | "user"
+  emailVerified       Boolean                   @default(false)
+  orgId               String
+  org                 Organisation              @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  verificationTokens  EmailVerificationToken[]
+  createdAt           DateTime                  @default(now())
+  updatedAt           DateTime                  @updatedAt
+}
+
+// ============================================================================
+// EmailVerificationToken — single-use token emailed on signup
+// ============================================================================
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }
 
 // ============================================================================
@@ -53,6 +67,7 @@ model Carer {
   updatedAt         DateTime           @updatedAt
 
   @@index([orgId])
+  @@unique([orgId, canonicalName])
 }
 
 // ============================================================================
@@ -132,6 +147,7 @@ model StaffMember {
   org    Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@index([orgId])
+  @@unique([orgId, id])
 }
 
 // ============================================================================

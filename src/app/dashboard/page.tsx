@@ -12,15 +12,11 @@ import { ExportButton } from '@/components/export/ExportButton';
 import { Button } from '@/components/ui/button';
 import { GlassCard, GlassCardContent, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { Carer, ComplianceMetrics as Metrics, CorrectiveAction, CorrectiveActionStatus } from '@/types';
-import { getCarers, getCorrectiveActions, updateCorrectiveAction, deleteCarer } from '@/lib/storage';
 import { calculateMetrics } from '@/lib/compliance-rules';
 import { Upload, RefreshCw, Sparkles, TrendingUp, Calendar, Users, Building2, BarChart3, ClipboardList, UserCheck, GitMerge } from 'lucide-react';
-import { loadDemoData } from '@/lib/demo-data';
 import { useAuth } from '@/components/AuthGuard';
-import { isDemoUser } from '@/lib/demo-auth';
 import { cn } from '@/lib/utils';
 import { findDuplicateClusters, DuplicateCluster } from '@/lib/name-matching';
-import { mergeCarers } from '@/lib/storage';
 import { MergeCarersModal } from '@/components/dashboard/MergeCarersModal';
 import { AnimatePresence } from 'framer-motion';
 
@@ -34,7 +30,7 @@ export default function DashboardPage() {
   const [correctiveActions, setCorrectiveActions] = useState<CorrectiveAction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('overview');
-  const isDemo = isDemoUser();
+  const isDemo = user?.isDemo ?? false;
   const [duplicateClusters, setDuplicateClusters] = useState<DuplicateCluster[]>([]);
   const [showMergeModal, setShowMergeModal] = useState(false);
   const [dismissedClusterIds, setDismissedClusterIds] = useState<Set<string>>(new Set());
@@ -42,12 +38,15 @@ export default function DashboardPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const loadedCarers = await getCarers();
-      const loadedActions = await getCorrectiveActions();
+      const [carersRes, actionsRes] = await Promise.all([
+        fetch('/api/carers').then(r => r.json()),
+        fetch('/api/corrective-actions').then(r => r.json()),
+      ]);
+      const loadedCarers: Carer[] = carersRes.carers ?? [];
+      const loadedActions: CorrectiveAction[] = actionsRes.actions ?? [];
       setCarers(loadedCarers);
       setMetrics(calculateMetrics(loadedCarers));
       setCorrectiveActions(loadedActions);
-      // Detect duplicate carer cards on every reload
       setDuplicateClusters(findDuplicateClusters(loadedCarers));
     } catch (error) {
       console.error('Failed to load data:', error);
@@ -57,56 +56,39 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const fetchData = async () => {
-      setIsLoading(true);
-      try {
-        const loadedCarers = await getCarers();
-        const loadedActions = await getCorrectiveActions();
-        if (!cancelled) {
-          setCarers(loadedCarers);
-          setMetrics(calculateMetrics(loadedCarers));
-          setCorrectiveActions(loadedActions);
-          setDuplicateClusters(findDuplicateClusters(loadedCarers));
-        }
-      } catch (error) {
-        if (!cancelled) console.error('Failed to load data:', error);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    fetchData();
-    return () => { cancelled = true; };
-  }, []);
+    loadData();
+  }, [loadData]);
 
   const handleLoadDemo = useCallback(async () => {
     setIsLoading(true);
-    await loadDemoData();
+    await fetch('/api/demo-data', { method: 'POST' });
     loadData();
   }, [loadData]);
 
   const handleDeleteCarer = useCallback(async (carerId: string) => {
-    const newData = await deleteCarer(carerId);
-    setCarers(newData.carers);
-    setMetrics(calculateMetrics(newData.carers));
-    setCorrectiveActions(newData.correctiveActions);
-    setDuplicateClusters(findDuplicateClusters(newData.carers));
-  }, []);
+    await fetch(`/api/carers/${carerId}`, { method: 'DELETE' });
+    await loadData();
+  }, [loadData]);
 
   const handleMerge = useCallback(async (canonicalName: string, carerIds: string[]) => {
-    const newData = await mergeCarers(canonicalName, carerIds);
-    setCarers(newData.carers);
-    setMetrics(calculateMetrics(newData.carers));
-    setCorrectiveActions(newData.correctiveActions);
-    setDuplicateClusters(findDuplicateClusters(newData.carers));
-  }, []);
+    await fetch('/api/carers/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ canonicalName, carerIds }),
+    });
+    await loadData();
+  }, [loadData]);
 
   const handleDismissCluster = useCallback((clusterId: string) => {
     setDismissedClusterIds(prev => new Set([...prev, clusterId]));
   }, []);
 
   const handleActionStatusChange = useCallback(async (id: string, status: CorrectiveActionStatus) => {
-    await updateCorrectiveAction(id, { status });
+    await fetch(`/api/corrective-actions/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
     setCorrectiveActions(prev =>
       prev.map(a => a.id === id ? { ...a, status, updatedAt: new Date().toISOString() } : a)
     );
@@ -178,7 +160,7 @@ export default function DashboardPage() {
                   <Building2 className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold text-gray-900">Welcome back, {user.organization}</h2>
+                  <h2 className="text-lg font-semibold text-gray-900">Welcome back, {user.orgName}</h2>
                   <p className="text-sm text-gray-600 flex items-center gap-2">
                     <Calendar className="w-3.5 h-3.5" />
                     {new Date().toLocaleDateString('en-IE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}

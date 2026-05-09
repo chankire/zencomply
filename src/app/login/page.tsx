@@ -1,19 +1,17 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, useEffect, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, Lock, Mail, Eye, EyeOff, ArrowRight, User, Building2 } from 'lucide-react';
+import { Shield, Lock, Mail, Eye, EyeOff, ArrowRight, User, Building2, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { signIn } from 'next-auth/react';
-import { demoLogin, registerUser, isAuthenticated, getDemoCredentials, accountExists, resetPassword } from '@/lib/demo-auth';
 
-type Mode = 'login' | 'register' | 'reset';
-type ResetStep = 'enter-email' | 'new-password' | 'success';
+type Mode = 'login' | 'register' | 'email-sent';
 
-export default function LoginPage() {
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [mode, setMode] = useState<Mode>('login');
 
   // Login fields
@@ -21,6 +19,7 @@ export default function LoginPage() {
   const [loginPassword, setLoginPassword] = useState('');
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [loginBanner, setLoginBanner] = useState('');
   const [isLoginLoading, setIsLoginLoading] = useState(false);
 
   // Register fields
@@ -33,40 +32,40 @@ export default function LoginPage() {
   const [regError, setRegError] = useState('');
   const [isRegLoading, setIsRegLoading] = useState(false);
 
-  // Reset fields
-  const [resetStep, setResetStep] = useState<ResetStep>('enter-email');
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetNewPassword, setResetNewPassword] = useState('');
-  const [resetConfirm, setResetConfirm] = useState('');
-  const [showResetPassword, setShowResetPassword] = useState(false);
-  const [resetError, setResetError] = useState('');
-  const [isResetLoading, setIsResetLoading] = useState(false);
-
-  const [isMsLoading, setIsMsLoading] = useState(false);
-  const demoCredentials = getDemoCredentials();
-
-  const handleMicrosoftSignIn = async () => {
-    setIsMsLoading(true);
-    await signIn('microsoft-entra-id', { callbackUrl: '/auth/microsoft-callback' });
-    // page will redirect — no need to reset loading state
-  };
-
+  // Handle query params: ?verified=1 or ?error=xxx
   useEffect(() => {
-    if (isAuthenticated()) {
-      router.push('/');
+    const verified = searchParams.get('verified');
+    const error = searchParams.get('error');
+    if (verified === '1') {
+      setLoginBanner('✓ Email verified — you can now sign in.');
+    } else if (error === 'token-expired') {
+      setLoginError('Verification link has expired. Please register again.');
+    } else if (error === 'invalid-token') {
+      setLoginError('Invalid verification link. Please register again.');
+    } else if (error === 'server-error') {
+      setLoginError('Something went wrong. Please try again.');
     }
-  }, [router]);
+  }, [searchParams]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
+    setLoginBanner('');
     setIsLoginLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 600));
-    const result = demoLogin(loginEmail, loginPassword);
-    if (result.success) {
-      router.push('/');
-    } else {
-      setLoginError(result.error || 'Login failed');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+      });
+      const data = await res.json() as { ok?: boolean; error?: string };
+      if (res.ok && data.ok) {
+        router.push('/');
+      } else {
+        setLoginError(data.error ?? 'Login failed');
+      }
+    } catch {
+      setLoginError('Network error — please try again');
     }
     setIsLoginLoading(false);
   };
@@ -85,70 +84,34 @@ export default function LoginPage() {
     }
 
     setIsRegLoading(true);
-    await new Promise(resolve => setTimeout(resolve, 600));
-
-    const result = registerUser(regName, regOrg, regEmail, regPassword);
-    if (result.success) {
-      router.push('/');
-    } else {
-      setRegError(result.error || 'Registration failed');
+    try {
+      const res = await fetch('/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: regName,
+          email: regEmail,
+          password: regPassword,
+          orgName: regOrg,
+        }),
+      });
+      const data = await res.json() as { ok?: boolean; error?: string };
+      if (res.ok && data.ok) {
+        setMode('email-sent');
+      } else {
+        setRegError(data.error ?? 'Registration failed');
+      }
+    } catch {
+      setRegError('Network error — please try again');
     }
     setIsRegLoading(false);
   };
 
-  const handleResetEmailSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setResetError('');
-    setIsResetLoading(true);
-    await new Promise(r => setTimeout(r, 400));
-    if (!accountExists(resetEmail)) {
-      setResetError('No account found with that email, or this account uses Microsoft sign-in.');
-    } else {
-      setResetStep('new-password');
-    }
-    setIsResetLoading(false);
-  };
-
-  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setResetError('');
-    if (resetNewPassword !== resetConfirm) {
-      setResetError('Passwords do not match');
-      return;
-    }
-    setIsResetLoading(true);
-    await new Promise(r => setTimeout(r, 400));
-    const result = resetPassword(resetEmail, resetNewPassword);
-    if (result.success) {
-      setResetStep('success');
-    } else {
-      setResetError(result.error || 'Reset failed');
-    }
-    setIsResetLoading(false);
-  };
-
-  const startReset = () => {
-    setMode('reset');
-    setResetStep('enter-email');
-    setResetEmail(loginEmail); // pre-fill from login email if already typed
-    setResetNewPassword('');
-    setResetConfirm('');
-    setResetError('');
-  };
-
-  const fillDemoCredentials = () => {
-    setLoginEmail(demoCredentials.email);
-    setLoginPassword(demoCredentials.password);
-  };
-
-  const switchMode = (next: Mode) => {
+  const switchMode = (next: 'login' | 'register') => {
     setMode(next);
     setLoginError('');
+    setLoginBanner('');
     setRegError('');
-    setResetError('');
-    if (next !== 'reset') {
-      setResetStep('enter-email');
-    }
   };
 
   return (
@@ -186,43 +149,9 @@ export default function LoginPage() {
           className="glass-card-dark"
         >
           <div className="p-6 sm:p-8">
-            {/* Microsoft SSO — primary CTA for enterprise users */}
-            {process.env.NEXT_PUBLIC_MICROSOFT_SSO_ENABLED === 'true' && (
-              <div className="mb-5">
-                <button
-                  onClick={handleMicrosoftSignIn}
-                  disabled={isMsLoading}
-                  className="w-full flex items-center justify-center gap-3 h-12 rounded-xl bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm shadow-md transition-all duration-200 disabled:opacity-60"
-                >
-                  {isMsLoading ? (
-                    <motion.div
-                      animate={{ rotate: 360 }}
-                      transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                      className="w-5 h-5 border-2 border-slate-300 border-t-blue-600 rounded-full"
-                    />
-                  ) : (
-                    <>
-                      {/* Microsoft logo SVG */}
-                      <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
-                        <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
-                        <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
-                        <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
-                      </svg>
-                      Sign in with Microsoft
-                    </>
-                  )}
-                </button>
-                <div className="flex items-center gap-3 mt-4 mb-2">
-                  <div className="flex-1 h-px bg-slate-700/50" />
-                  <span className="text-xs text-slate-500">or continue with email</span>
-                  <div className="flex-1 h-px bg-slate-700/50" />
-                </div>
-              </div>
-            )}
 
-            {/* Mode tabs — hidden when in reset flow */}
-            {mode !== 'reset' && (
+            {/* Tab bar — hidden on email-sent screen */}
+            {mode !== 'email-sent' && (
               <div className="flex rounded-xl bg-slate-800/60 p-1 mb-6">
                 {(['login', 'register'] as const).map(m => (
                   <button
@@ -239,18 +168,21 @@ export default function LoginPage() {
                 ))}
               </div>
             )}
-            {mode === 'reset' && <div className="mb-6" />}
 
             {/* HSE badge */}
-            <div className="flex items-center justify-center mb-5">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-medium">
-                <Shield className="w-3.5 h-3.5" />
-                HSE Audit V3.5 Ready
+            {mode !== 'email-sent' && (
+              <div className="flex items-center justify-center mb-5">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-medium">
+                  <Shield className="w-3.5 h-3.5" />
+                  HSE Audit V3.5 Ready
+                </div>
               </div>
-            </div>
+            )}
 
             <AnimatePresence mode="wait">
-              {mode === 'login' ? (
+
+              {/* ── Sign In ── */}
+              {mode === 'login' && (
                 <motion.form
                   key="login"
                   initial={{ opacity: 0, x: -16 }}
@@ -259,9 +191,20 @@ export default function LoginPage() {
                   transition={{ duration: 0.2 }}
                   onSubmit={handleLogin}
                   className="space-y-4"
-                  id="sign-in-form"
                   aria-label="Sign in form"
                 >
+                  {/* Success banner (post-verification) */}
+                  {loginBanner && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="p-3 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-sm flex items-center gap-2"
+                    >
+                      <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                      {loginBanner}
+                    </motion.div>
+                  )}
+
                   <div className="space-y-2">
                     <label htmlFor="login-email" className="text-sm font-medium text-white">Email</label>
                     <div className="relative">
@@ -335,25 +278,11 @@ export default function LoginPage() {
                       <>Sign In <ArrowRight className="w-4 h-4 ml-2" /></>
                     )}
                   </Button>
-
-                  <div className="pt-2 flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={fillDemoCredentials}
-                      className="text-xs text-slate-500 hover:text-slate-400 underline underline-offset-2"
-                    >
-                      Use demo credentials
-                    </button>
-                    <button
-                      type="button"
-                      onClick={startReset}
-                      className="text-xs text-blue-400 hover:text-blue-300 underline underline-offset-2"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
                 </motion.form>
-              ) : mode === 'register' ? (
+              )}
+
+              {/* ── Create Account ── */}
+              {mode === 'register' && (
                 <motion.form
                   key="register"
                   initial={{ opacity: 0, x: 16 }}
@@ -395,7 +324,6 @@ export default function LoginPage() {
                           onChange={e => setRegOrg(e.target.value)}
                           disabled={isRegLoading}
                           className="pl-10 h-11 bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-400 focus:border-blue-400 focus:ring-blue-400/20 text-sm"
-                          required
                         />
                       </div>
                     </div>
@@ -491,171 +419,75 @@ export default function LoginPage() {
                         className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full"
                       />
                     ) : (
-                      <>Create Account &amp; Start <ArrowRight className="w-4 h-4 ml-2" /></>
+                      <>Create Account <ArrowRight className="w-4 h-4 ml-2" /></>
                     )}
                   </Button>
 
                   <p className="text-center text-xs text-slate-500 leading-relaxed pt-1">
-                    No email verification needed — access is instant.<br />
-                    Your data is AES-256 encrypted and stored in your browser only.
+                    A verification email will be sent to your work address.<br />
+                    Your data is encrypted end-to-end and GDPR compliant.
                   </p>
                 </motion.form>
-              ) : (
-                /* ── Password Reset ── */
+              )}
+
+              {/* ── Email sent confirmation ── */}
+              {mode === 'email-sent' && (
                 <motion.div
-                  key="reset"
-                  initial={{ opacity: 0, x: 16 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -16 }}
-                  transition={{ duration: 0.2 }}
-                  className="space-y-4"
+                  key="email-sent"
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="text-center space-y-5 py-4"
                 >
-                  {resetStep === 'enter-email' && (
-                    <form onSubmit={handleResetEmailSubmit} className="space-y-4">
-                      <div className="text-center mb-2">
-                        <p className="text-white font-semibold">Reset your password</p>
-                        <p className="text-slate-400 text-xs mt-1">Enter your account email to continue</p>
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="reset-email" className="text-sm font-medium text-white">Email</label>
-                        <div className="relative">
-                          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                          <Input
-                            id="reset-email"
-                            type="email"
-                            inputMode="email"
-                            autoComplete="email"
-                            autoCapitalize="none"
-                            placeholder="Enter your email"
-                            value={resetEmail}
-                            onChange={e => setResetEmail(e.target.value)}
-                            disabled={isResetLoading}
-                            className="pl-10 h-12 bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-400 focus:border-blue-400 focus:ring-blue-400/20"
-                            required
-                          />
-                        </div>
-                      </div>
-                      {resetError && (
-                        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} role="alert"
-                          className="p-3 rounded-lg bg-red-500/20 border border-red-500/40 text-red-200 text-sm">
-                          {resetError}
-                        </motion.div>
-                      )}
-                      <Button type="submit" disabled={isResetLoading}
-                        className="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold h-12 shadow-lg shadow-blue-500/30">
-                        {isResetLoading ? (
-                          <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                            className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full" />
-                        ) : <>Continue <ArrowRight className="w-4 h-4 ml-2" /></>}
-                      </Button>
-                      <div className="text-center">
-                        <button type="button" onClick={() => switchMode('login')}
-                          className="text-xs text-slate-500 hover:text-slate-400 underline underline-offset-2">
-                          Back to sign in
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {resetStep === 'new-password' && (
-                    <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
-                      <div className="text-center mb-2">
-                        <p className="text-white font-semibold">Choose a new password</p>
-                        <p className="text-slate-400 text-xs mt-1">{resetEmail}</p>
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="reset-new-password" className="text-sm font-medium text-white">New Password</label>
-                        <div className="relative">
-                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                          <Input
-                            id="reset-new-password"
-                            type={showResetPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            autoCapitalize="none"
-                            placeholder="Min. 8 characters"
-                            value={resetNewPassword}
-                            onChange={e => setResetNewPassword(e.target.value)}
-                            disabled={isResetLoading}
-                            className="pl-10 pr-12 h-12 bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-400 focus:border-blue-400 focus:ring-blue-400/20"
-                            required
-                          />
-                          <button type="button" onClick={() => setShowResetPassword(!showResetPassword)}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 focus:outline-none rounded p-2 -m-2"
-                            aria-label={showResetPassword ? 'Hide password' : 'Show password'}>
-                            {showResetPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-                          </button>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <label htmlFor="reset-confirm" className="text-sm font-medium text-white">Confirm Password</label>
-                        <div className="relative">
-                          <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                          <Input
-                            id="reset-confirm"
-                            type={showResetPassword ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            autoCapitalize="none"
-                            placeholder="Repeat new password"
-                            value={resetConfirm}
-                            onChange={e => setResetConfirm(e.target.value)}
-                            disabled={isResetLoading}
-                            className="pl-10 h-12 bg-slate-800/50 border-slate-600 text-white placeholder:text-slate-400 focus:border-blue-400 focus:ring-blue-400/20"
-                            required
-                          />
-                        </div>
-                      </div>
-                      {resetError && (
-                        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} role="alert"
-                          className="p-3 rounded-lg bg-red-500/20 border border-red-500/40 text-red-200 text-sm">
-                          {resetError}
-                        </motion.div>
-                      )}
-                      <Button type="submit" disabled={isResetLoading}
-                        className="w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold h-12 shadow-lg shadow-blue-500/30">
-                        {isResetLoading ? (
-                          <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                            className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full" />
-                        ) : <>Set New Password <ArrowRight className="w-4 h-4 ml-2" /></>}
-                      </Button>
-                    </form>
-                  )}
-
-                  {resetStep === 'success' && (
-                    <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="text-center space-y-4 py-2">
-                      <div className="mx-auto w-14 h-14 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
-                        <Shield className="w-7 h-7 text-emerald-400" />
-                      </div>
-                      <div>
-                        <p className="text-white font-semibold">Password updated</p>
-                        <p className="text-slate-400 text-xs mt-1">You can now sign in with your new password.</p>
-                      </div>
-                      <Button onClick={() => switchMode('login')}
-                        className="w-full bg-gradient-to-r from-sky-500 to-blue-600 text-white font-semibold h-12">
-                        Sign In <ArrowRight className="w-4 h-4 ml-2" />
-                      </Button>
-                    </motion.div>
-                  )}
+                  <div className="mx-auto w-16 h-16 rounded-full bg-sky-500/20 border border-sky-400/40 flex items-center justify-center">
+                    <Mail className="w-8 h-8 text-sky-400" />
+                  </div>
+                  <div>
+                    <p className="text-white font-semibold text-lg">Check your inbox</p>
+                    <p className="text-slate-400 text-sm mt-2 leading-relaxed">
+                      We sent a verification link to<br />
+                      <span className="text-sky-300 font-medium">{regEmail}</span>
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-800/60 text-left space-y-2">
+                    <p className="text-slate-300 text-xs font-medium">Next steps:</p>
+                    <ol className="text-slate-400 text-xs space-y-1 list-decimal list-inside">
+                      <li>Open the email from ZenComplyAI</li>
+                      <li>Click <span className="text-sky-300">Verify Email Address</span></li>
+                      <li>Sign in with your new password</li>
+                    </ol>
+                  </div>
+                  <p className="text-slate-500 text-xs">Link expires in 24 hours.</p>
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="text-sm text-blue-400 hover:text-blue-300 underline underline-offset-2"
+                  >
+                    Back to sign in
+                  </button>
                 </motion.div>
               )}
+
             </AnimatePresence>
 
             {/* Security badges */}
-            <div className="mt-6 pt-5 border-t border-slate-700/50">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex items-center gap-2 text-slate-300 text-xs">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-700/50 flex items-center justify-center">
-                    <Shield className="w-4 h-4 text-emerald-400" />
+            {mode !== 'email-sent' && (
+              <div className="mt-6 pt-5 border-t border-slate-700/50">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="flex items-center gap-2 text-slate-300 text-xs">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-700/50 flex items-center justify-center">
+                      <Shield className="w-4 h-4 text-emerald-400" />
+                    </div>
+                    <span className="font-medium">AES-256 Encrypted</span>
                   </div>
-                  <span className="font-medium">AES-256 Encrypted</span>
-                </div>
-                <div className="flex items-center gap-2 text-slate-300 text-xs">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-700/50 flex items-center justify-center">
-                    <Lock className="w-4 h-4 text-blue-400" />
+                  <div className="flex items-center gap-2 text-slate-300 text-xs">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-700/50 flex items-center justify-center">
+                      <Lock className="w-4 h-4 text-blue-400" />
+                    </div>
+                    <span className="font-medium">GDPR Compliant</span>
                   </div>
-                  <span className="font-medium">GDPR Compliant</span>
                 </div>
               </div>
-            </div>
+            )}
           </div>
         </motion.div>
 
@@ -664,5 +496,13 @@ export default function LoginPage() {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginPageInner />
+    </Suspense>
   );
 }

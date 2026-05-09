@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Shield } from 'lucide-react';
-import { isAuthenticated, getCurrentUser, DemoUser } from '@/lib/demo-auth';
+import type { SessionUser } from '@/lib/session';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -14,28 +14,24 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const [isChecking, setIsChecking] = useState(true);
-  const [user, setUser] = useState<DemoUser | null>(null);
 
   useEffect(() => {
-    // Skip auth check for login page
     if (pathname === '/login') {
       setIsChecking(false);
       return;
     }
 
-    const checkAuth = () => {
-      if (!isAuthenticated()) {
-        router.push('/login');
-      } else {
-        setUser(getCurrentUser());
-        setIsChecking(false);
-      }
-    };
-
-    checkAuth();
+    fetch('/api/auth/session')
+      .then(res => {
+        if (res.status === 401) {
+          router.push('/login');
+        } else {
+          setIsChecking(false);
+        }
+      })
+      .catch(() => router.push('/login'));
   }, [pathname, router]);
 
-  // Show loading state while checking auth
   if (isChecking && pathname !== '/login') {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center">
@@ -46,7 +42,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
         >
           <motion.div
             animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 1.5, ease: "linear" }}
+            transition={{ repeat: Infinity, duration: 1.5, ease: 'linear' }}
             className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 mb-4"
           >
             <Shield className="w-6 h-6 text-white" />
@@ -60,13 +56,20 @@ export function AuthGuard({ children }: AuthGuardProps) {
   return <>{children}</>;
 }
 
-// Export hook for components that need user info
+// Hook for components that need the current user (email, name, orgName, isDemo)
 export function useAuth() {
-  const [user, setUser] = useState<DemoUser | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(getCurrentUser());
+    fetch('/api/auth/session')
+      .then(res => (res.ok ? res.json() : null))
+      .then((data: { user: SessionUser } | null) => {
+        setUser(data?.user ?? null);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
   }, []);
 
-  return { user, isAuthenticated: !!user };
+  return { user, loading, isAuthenticated: !!user };
 }

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { analyzeDocument, analyzeDocumentPDF, analyzeDocumentText, createExtractedDocument } from '@/lib/claude';
 import { cleanFolderName, fuzzyNameMatch } from '@/lib/name-matching';
+import { getSession } from '@/lib/session';
+import { addDocumentsToDb } from '@/lib/db-storage';
 import type { ExtractedDocument } from '@/types';
 import mammoth from 'mammoth';
 
@@ -26,6 +28,21 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes}B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+/** Save extracted document to Postgres and return the API response. */
+async function saveAndReturn(
+  document: ExtractedDocument,
+  orgId: string,
+  uploadedBy: string,
+): Promise<NextResponse> {
+  try {
+    await addDocumentsToDb(orgId, [document], uploadedBy);
+  } catch (dbErr) {
+    // Log but don't fail the request — client still gets the document
+    console.error('[analyze] DB save failed:', dbErr);
+  }
+  return NextResponse.json({ document });
 }
 
 const VALID_MIME_TYPES = [
@@ -62,6 +79,12 @@ function applyCanonicalName(
 
 export async function POST(request: NextRequest) {
   const startMs = Date.now();
+
+  // Auth check — must be a verified, logged-in user
+  const session = await getSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
   try {
     const formData = await request.formData();
@@ -142,7 +165,7 @@ export async function POST(request: NextRequest) {
         durationMs: Date.now() - startMs,
       });
 
-      return NextResponse.json({ document });
+      return saveAndReturn(document, session.orgId, session.email);
     }
 
     if (extension === 'docx') {
@@ -166,7 +189,7 @@ export async function POST(request: NextRequest) {
         durationMs: Date.now() - startMs,
       });
 
-      return NextResponse.json({ document });
+      return saveAndReturn(document, session.orgId, session.email);
     }
 
     // PDF: try Claude native document API first, fall back to text extraction
@@ -189,7 +212,7 @@ export async function POST(request: NextRequest) {
         durationMs: Date.now() - startMs,
       });
 
-      return NextResponse.json({ document });
+      return saveAndReturn(document, session.orgId, session.email);
     } catch (pdfError) {
       // Claude rejected the PDF — fall back to filename-based classification
       const pdfErrorMsg = pdfError instanceof Error ? pdfError.message : String(pdfError);
@@ -217,7 +240,7 @@ export async function POST(request: NextRequest) {
         durationMs: Date.now() - startMs,
       });
 
-      return NextResponse.json({ document });
+      return saveAndReturn(document, session.orgId, session.email);
     }
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error occurred';

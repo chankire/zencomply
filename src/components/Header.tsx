@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Shield, LayoutDashboard, Upload, FileText, LogOut, User, FlaskConical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from './AuthGuard';
-import { demoLogout } from '@/lib/demo-auth';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -25,8 +24,8 @@ export function Header() {
   const router = useRouter();
   const { user } = useAuth();
 
-  const handleLogout = () => {
-    demoLogout();
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/login');
   };
 
@@ -55,7 +54,6 @@ export function Header() {
             {navigation.map((item) => {
               const isActive = pathname === item.href;
               const Icon = item.icon;
-
               return (
                 <Link
                   key={item.name}
@@ -74,21 +72,17 @@ export function Header() {
             })}
           </nav>
 
-          {/* HSE Badge & User Menu */}
+          {/* Badges & User Menu */}
           <div className="hidden md:flex items-center gap-3">
             {user?.isDemo && (
               <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 rounded-full border border-amber-200">
                 <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
-                <span className="text-xs font-medium text-amber-700">
-                  Demo Account
-                </span>
+                <span className="text-xs font-medium text-amber-700">Demo Account</span>
               </div>
             )}
             <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 rounded-full border border-emerald-200">
               <FileText className="w-4 h-4 text-emerald-600" />
-              <span className="text-xs font-medium text-emerald-700">
-                HSE Audit V3.5
-              </span>
+              <span className="text-xs font-medium text-emerald-700">HSE Audit V3.5</span>
             </div>
             <div className="h-6 w-px bg-slate-200" />
 
@@ -108,10 +102,13 @@ export function Header() {
                   <div className="px-3 py-2">
                     <p className="text-sm font-medium text-slate-900">{user.name}</p>
                     <p className="text-xs text-slate-500">{user.email}</p>
-                    <p className="text-xs text-slate-400 mt-1">{user.organization}</p>
+                    <p className="text-xs text-slate-400 mt-1">{user.orgName}</p>
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={handleLogout} className="text-red-600 focus:text-red-600 focus:bg-red-50">
+                  <DropdownMenuItem
+                    onClick={handleLogout}
+                    className="text-red-600 focus:text-red-600 focus:bg-red-50"
+                  >
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign out
                   </DropdownMenuItem>

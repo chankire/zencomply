@@ -10,16 +10,15 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { GlassCard, GlassCardContent, GlassCardDescription, GlassCardHeader, GlassCardTitle } from '@/components/ui/glass-card';
 import { UploadProgress, ExtractedDocument } from '@/types';
-import { addDocuments, clearStorage, hasDemoData } from '@/lib/storage';
 import { storeFileForPreview } from '@/lib/file-store';
 import { ArrowRight, Sparkles, Clock, Shield, FileSearch, Trash2, Database, Zap, AlertCircle, User, X } from 'lucide-react';
-import { loadDemoData } from '@/lib/demo-data';
-import { isDemoUser, getCurrentUser } from '@/lib/demo-auth';
+import { useAuth } from '@/components/AuthGuard';
 import { OnboardingWizard, useOnboarding } from '@/components/onboarding/OnboardingWizard';
 import { CarerCombobox, StaffMember } from '@/components/upload/CarerCombobox';
 
 export default function UploadPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const { show: showOnboarding, dismiss: dismissOnboarding } = useOnboarding();
   const [files, setFiles] = useState<UploadProgress[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -28,30 +27,25 @@ export default function UploadPage() {
   const [hasExistingData, setHasExistingData] = useState(false);
   const [showDemoWarning, setShowDemoWarning] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [isDemo, setIsDemo] = useState(false);
+  const isDemo = user?.isDemo ?? false;
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
 
-  // Check for existing data, user type, and fetch org staff list on mount
+  // Fetch org staff list on mount (session-authenticated — no email in body)
   useEffect(() => {
-    hasDemoData().then(setHasExistingData);
-    setIsDemo(isDemoUser());
-
-    // Fetch org-specific carer name list (returns empty array if not authorised)
-    const user = getCurrentUser();
-    if (user?.email) {
-      fetch('/api/staff-names', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: user.email }),
+    fetch('/api/staff-names', { method: 'POST' })
+      .then(r => r.json())
+      .then(data => {
+        if (Array.isArray(data.carers) && data.carers.length > 0) {
+          setStaffList(data.carers as StaffMember[]);
+        }
       })
-        .then(r => r.json())
-        .then(data => {
-          if (Array.isArray(data.carers) && data.carers.length > 0) {
-            setStaffList(data.carers as StaffMember[]);
-          }
-        })
-        .catch(() => { /* non-critical — falls back to free-text input */ });
-    }
+      .catch(() => { /* non-critical — falls back to free-text input */ });
+
+    // Check if org has any existing carers
+    fetch('/api/carers')
+      .then(r => r.json())
+      .then(data => { if (Array.isArray(data.carers) && data.carers.length > 0) setHasExistingData(true); })
+      .catch(() => {});
   }, []);
 
   const processFiles = useCallback(async (selectedFiles: File[], carerNameHint?: string) => {
@@ -133,9 +127,7 @@ export default function UploadPage() {
         const { document } = await response.json();
         processedDocs.push(document);
 
-        // Persist each document immediately so dashboard sees it even if user
-        // navigates away before the full batch completes (fixes data loss race condition)
-        await addDocuments([document]);
+        // Document is saved to Postgres by /api/analyze — no client-side storage needed.
         setHasExistingData(true);
 
         // Store file in memory for preview on dashboard (session only, not persisted)
@@ -190,7 +182,7 @@ export default function UploadPage() {
 
   const handleReplaceAndUpload = useCallback(async () => {
     setShowDemoWarning(false);
-    await clearStorage();
+    await fetch('/api/carers', { method: 'DELETE' }).catch(() => {});
     setHasExistingData(false);
     await processFiles(pendingFiles, pendingCarerHint);
     setPendingFiles([]);
@@ -215,7 +207,7 @@ export default function UploadPage() {
   const handleLoadDemoData = useCallback(async () => {
     setIsLoadingDemo(true);
     try {
-      await loadDemoData();
+      await fetch('/api/demo-data', { method: 'POST' });
       router.push('/dashboard');
     } catch (error) {
       console.error('Failed to load demo data:', error);
@@ -225,7 +217,7 @@ export default function UploadPage() {
   }, [router]);
 
   const handleClearData = useCallback(async () => {
-    await clearStorage();
+    await fetch('/api/carers', { method: 'DELETE' }).catch(() => {});
     setFiles([]);
     setProcessedCount(0);
     setHasExistingData(false);

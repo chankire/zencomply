@@ -24,6 +24,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
+    // Check verification BEFORE bcrypt to avoid timing side-channel leaking
+    // whether an unverified account exists
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        { error: 'Please verify your email address before signing in. Check your inbox for the verification link.' },
+        { status: 403 },
+      );
+    }
+
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
